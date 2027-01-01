@@ -5,20 +5,43 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Language" content="en">
   <meta name="google" content="notranslate">
-  <meta name="theme-color" content="#0b1026">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#58cc02">
+  <meta name="author" content="Ronus Eldo">
+  <meta name="robots" content="index,follow">
   <meta name="description" content="English Club Quiz — a free, offline CEFR quiz for A1, A2 and B1 learners. Vocabulary, grammar, reading, writing and American culture.">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="English Club Quiz">
   <title>English Club Quiz — A1 · A2 · B1</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="assets/icons/icon-192.png" sizes="192x192" type="image/png">
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
+  <link rel="preload" href="assets/fonts/Quicksand-Regular.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="preload" href="assets/fonts/Quicksand-Bold.ttf" as="font" type="font/ttf" crossorigin>
   <link rel="stylesheet" href="src/styles/main.css">
   <link rel="stylesheet" href="src/styles/screens.css">
 </head>
 <body>
+  <svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+    <symbol id="mascot-fox" viewBox="0 0 120 120">
+      <path d="M22 46 18 12l30 18Z" fill="#ff9600"/>
+      <path d="M98 46 102 12 72 30Z" fill="#ff9600"/>
+      <path d="M27 38 25 20l15 10Z" fill="#ffd8a8"/>
+      <path d="M93 38 95 20 80 30Z" fill="#ffd8a8"/>
+      <ellipse cx="60" cy="64" rx="42" ry="38" fill="#ff9600"/>
+      <path d="M18 70q42-24 84 0-4 34-42 34T18 70Z" fill="#fff8f0"/>
+      <circle cx="44" cy="60" r="5" fill="#3c3c3c"/>
+      <circle cx="76" cy="60" r="5" fill="#3c3c3c"/>
+      <circle cx="45.5" cy="58.5" r="1.6" fill="#fff"/>
+      <circle cx="77.5" cy="58.5" r="1.6" fill="#fff"/>
+      <ellipse cx="60" cy="74" rx="5" ry="4" fill="#3c3c3c"/>
+      <path d="M60 78q0 8-10 6m10-6q0 8 10 6" fill="none" stroke="#3c3c3c" stroke-width="3" stroke-linecap="round"/>
+      <circle cx="34" cy="76" r="5" fill="#ffc800" opacity=".55"/>
+      <circle cx="86" cy="76" r="5" fill="#ffc800" opacity=".55"/>
+    </symbol>
+  </svg>
   <a class="skip-link" href="#mainMenu">Skip to menu</a>
 
   <div id="app" class="app">
@@ -52,7 +75,7 @@
         </div>
         <p class="splash-credit">No ads · No account · Works offline</p>
         <p class="splash-credit">10 progressive stages · 5–9 questions · Five skills</p>
-        <p class="splash-credit">Game developed by Ronus ELDO</p>
+        <p class="splash-credit">Developed by Ronus Eldo</p>
       </div>
     </section>
 
@@ -74,12 +97,34 @@
           </div>
         </header>
 
+        <div class="hud-strip" aria-label="Daily progress">
+          <div class="hud-pill hud-streak" title="Daily streak">
+            <span class="hud-icon" aria-hidden="true">🔥</span>
+            <div><strong id="streakCount">0</strong><small>day streak</small></div>
+          </div>
+          <div class="hud-pill hud-goal">
+            <div class="hud-goal-top">
+              <span class="hud-icon" aria-hidden="true">🎯</span>
+              <div><strong id="dailyXpText">0 / 30 XP</strong><small>daily goal</small></div>
+            </div>
+            <div class="hud-track" role="progressbar" aria-label="Daily XP goal" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0"><i id="dailyXpBar" style="width:0%"></i></div>
+          </div>
+          <button id="refillHeartsBtn" class="hud-pill hud-hearts" type="button" title="Hearts in lesson mode — click to refill offline">
+            <span class="hud-icon" aria-hidden="true">❤</span>
+            <div><strong id="heartsCount">5</strong><small>hearts · tap to refill</small></div>
+          </button>
+        </div>
+
         <div class="menu-main">
           <div class="menu-card menu-card-feature">
+            <svg class="feature-mascot" viewBox="0 0 120 120" aria-hidden="true"><use href="#mascot-fox"></use></svg>
             <p class="kicker">Ready to learn?</p>
             <h3>Choose your level and play</h3>
-            <p class="muted">Ten progressive stages per level, each with 5–9 questions across vocabulary, grammar, reading, writing and American culture. Corrections stay hidden until the final dashboard.</p>
-            <button id="playBtn" class="btn btn-primary btn-lg" type="button">▶ START A QUIZ</button>
+            <p class="muted">Ten progressive stages per level, each with 5–9 questions across vocabulary, grammar, reading, writing and American culture. Play a <strong>lesson</strong> for instant feedback and hearts, or an <strong>exam</strong> with corrections hidden until the final dashboard.</p>
+            <div class="row gap wrap">
+              <button id="playBtn" class="btn btn-primary btn-lg" type="button">▶ START A QUIZ</button>
+              <button id="lessonBtn" class="btn btn-secondary btn-lg" type="button">📘 START A LESSON</button>
+            </div>
             <div class="mode-row">
               <button id="practiceBtn" class="btn" type="button">Free practice</button>
               <button id="dailyBtn" class="btn" type="button">Daily challenge</button>
@@ -126,9 +171,8 @@
 
         <footer class="menu-footer">
           <span id="storageBadge">Progress saved on this device</span>
-          <span>Developed by RONUS Eldo</span>
-          <span>Game Develloper : Ronus Eldo</span>
-          <span>v4.0 · No external assets · No internet needed</span>
+          <span>Developed by Ronus Eldo</span>
+          <span>v4.1 · Bundled Quicksand font (OFL) · Works offline</span>
         </footer>
       </div>
     </section>
@@ -177,6 +221,11 @@
           </div>
         </header>
         <p class="muted page-lead" id="stagesLead">Each stage asks 5–9 questions. Score 60% or more to unlock the next one.</p>
+        <div class="mode-switch" role="group" aria-label="Stage mode">
+          <button id="modeExamBtn" class="mode-btn is-active" type="button" aria-pressed="true">📝 Exam <small>silent · report at the end</small></button>
+          <button id="modeLessonBtn" class="mode-btn" type="button" aria-pressed="false">📘 Lesson <small>instant feedback · hearts</small></button>
+        </div>
+        <p class="micro muted" id="modeHint">Exam mode: answers are recorded silently and corrected in the final dashboard.</p>
         <button id="stageLevelBtn" class="btn btn-ghost" type="button">CHANGE LEVEL →</button>
 
         <div class="stage-grid" id="stageGrid" role="list"></div>
@@ -231,7 +280,7 @@
           <div class="panel results-actions-panel">
             <h3>Your next step</h3>
             <div class="results-actions">
-              <button id="nextStageBtn" class="btn btn-primary" type="button" hidden>Next level →</button>
+              <button id="nextStageBtn" class="btn btn-primary" type="button" hidden>Next stage →</button>
               <button id="replayBtn" class="btn btn-secondary" type="button">↻ Replay this stage</button>
               <button id="resultsMenuBtn" class="btn btn-ghost" type="button">Main menu</button>
             </div>
@@ -270,8 +319,7 @@
           <div id="sessionAchievements" class="badge-row"></div>
         </details>
 
-        <p class="signature">Developed by RONUS Eldo</p>
-        <p class="signature">Game Develloper : Ronus Eldo</p>
+        <p class="signature">Developed by Ronus Eldo</p>
       </div>
     </section>
 
@@ -294,7 +342,7 @@
               <option value="B1">B1 · Intermediate</option>
             </select>
           </label>
-          <p class="muted" id="practiceSummary">Ten exercises per skill and level.</p>
+          <p class="muted" id="practiceSummary">Fourteen exercises per skill and level.</p>
         </div>
         <div class="panel topic-panel">
           <label class="field-inline" for="practiceTag">
@@ -304,7 +352,7 @@
             </select>
             <button id="practiceTagBtn" class="btn btn-secondary" type="button">Practise topic</button>
           </label>
-          <p class="micro muted">Topics are drawn from the objectives of the 150 local exercises.</p>
+          <p class="micro muted">Topics are drawn from the objectives of the 210 local exercises.</p>
         </div>
         <div class="skill-grid" id="skillGrid"></div>
       </div>
@@ -395,6 +443,18 @@
             <input type="checkbox" id="largeText">
           </label>
           <div class="setting">
+            <label for="dailyGoalXp">Daily XP goal <output id="dailyGoalXpOut">30</output></label>
+            <select id="dailyGoalXp">
+              <option value="10">10 XP / day</option>
+              <option value="20">20 XP / day</option>
+              <option value="30">30 XP / day</option>
+              <option value="50">50 XP / day</option>
+              <option value="80">80 XP / day</option>
+              <option value="120">120 XP / day</option>
+              <option value="200">200 XP / day</option>
+            </select>
+          </div>
+          <div class="setting">
             <label for="weeklyGoal">Weekly quiz goal <output id="weeklyGoalOut">3</output></label>
             <select id="weeklyGoal">
               <option value="1">1 quiz / week</option>
@@ -474,16 +534,15 @@
         <p class="kicker">About this project</p>
         <h2 id="aboutTitle">English Club Quiz</h2>
         <div class="about-copy">
-          <p>An offline educational quiz for the American Corner English Club. All artwork is generated in code, all sounds are synthesised live, and the whole quiz is cached locally after the first visit.</p>
+          <p>An offline educational quiz for the American Corner English Club. All artwork is generated in code, all sounds are synthesised live, the Quicksand typeface is bundled locally under the SIL Open Font License, and the whole quiz is cached locally after the first visit.</p>
           <ul>
             <li><strong>CEFR content:</strong> A1, A2 and B1 exercises across four skills plus American culture, organised into ten progressive stages per level.</li>
             <li><strong>Accessibility:</strong> keyboard and touch support, reduced motion, high contrast, screen-reader labels.</li>
             <li><strong>Privacy:</strong> no accounts, no trackers, no external requests. Progress lives in <code>localStorage</code> on this device.</li>
             <li><strong>Factual care:</strong> culture items distinguish verified facts from simplified classroom explanations; sources are listed in the documentation.</li>
           </ul>
-          <p class="micro muted">Version 4.0 · Made for learners, not for data collection.</p>
-          <p class="signature">Developed by RONUS Eldo</p>
-          <p class="signature">Game Develloper : Ronus Eldo</p>
+          <p class="micro muted">Version 4.1 · Made for learners, not for data collection.</p>
+          <p class="signature">Developed by Ronus Eldo</p>
         </div>
         <div class="overlay-actions">
           <button class="btn btn-primary" data-close-overlay type="button">Close</button>
@@ -521,6 +580,7 @@
             </div>
           </div>
           <div class="activity-meta">
+            <span id="activityHearts" class="activity-hearts" hidden aria-label="Hearts">❤❤❤❤❤</span>
             <span id="activityCounter">1 / 5</span>
             <span id="activitySkill" class="pill">Vocabulary</span>
             <button id="activityQuit" class="btn btn-icon" type="button" aria-label="Leave quiz">✕</button>

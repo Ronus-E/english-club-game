@@ -77,7 +77,7 @@ try {
     if (client.consoleErrors.length) throw new Error(`console errors: ${client.consoleErrors.join(' | ')}`);
     if (client.exceptions.length) throw new Error(`exceptions: ${client.exceptions.join(' | ')}`);
     if (!boot.booted || !boot.global || !boot.splash) throw new Error(`boot failed: ${JSON.stringify(boot)}`);
-    if (!/serif|Georgia/i.test(boot.displayFont)) throw new Error(`display font missing: ${boot.displayFont}`);
+    if (!/Quicksand/i.test(boot.displayFont)) throw new Error(`display font missing: ${boot.displayFont}`);
     if (boot.campus.length) throw new Error(`campus elements remain: ${boot.campus.join(', ')}`);
     if (boot.frenchOverlay) throw new Error('dialogue overlay remains');
     const total = Object.values(boot.exerciseCount).reduce(
@@ -369,8 +369,8 @@ try {
         reviewCorrections: [...document.querySelectorAll('#answerReview .review-line.is-fix')]
           .filter((p) => p.textContent.includes('Correction:')).length,
         reviewExplanations: document.querySelectorAll('#answerReview .micro').length,
-        signature: document.body.textContent.includes('Developed by RONUS Eldo')
-          && document.body.textContent.includes('Game Develloper : Ronus Eldo'),
+        signature: document.body.textContent.includes('Developed by Ronus Eldo')
+          && !document.body.textContent.includes('Game Develloper'),
         missions: g.store.get().missions,
         best: g.store.get().best.A2,
         stageUnlocked: stage.unlocked,
@@ -447,7 +447,7 @@ try {
   });
 
   /* ==================================================== 5. NEXT LEVEL */
-  await step('a cleared stage offers a Next level button that announces stage 2', async () => {
+  await step('a cleared stage offers a Next stage button that announces stage 2', async () => {
     const out = await ev(async () => {
       const btn = document.getElementById('nextStageBtn');
       const visible = !btn.hidden;
@@ -473,7 +473,7 @@ try {
       };
     });
     if (!out.visible || out.stage !== '2' || !/Stage 2/.test(out.text)) {
-      throw new Error(`next level button missing: ${JSON.stringify(out)}`);
+      throw new Error(`next stage button missing: ${JSON.stringify(out)}`);
     }
     if (!out.welcome.open || !/Welcome to stage 2/.test(out.welcome.title)) {
       throw new Error(`next stage welcome missing: ${JSON.stringify(out.welcome)}`);
@@ -484,7 +484,7 @@ try {
     if (!out.closed || !out.results) throw new Error('leaving the welcome should return to the report');
     return out;
   });
-  await shot('06-next-level.png');
+  await shot('06-next-stage.png');
 
   /* ====================================================== 6. REPLAY/QUIT */
   await step('replay restarts the same stage as a fresh locked quiz', async () => {
@@ -698,13 +698,16 @@ try {
   await step('progress dashboard and daily challenge are reachable', async () => {
     await ev(() => document.getElementById('progressBtn').click());
     await sleep(150);
-    const progress = await ev(() => ({
-      screen: document.getElementById('screen-progress').classList.contains('is-active'),
-      cards: document.querySelectorAll('#progressContent .progress-card').length,
-      stages: [...document.querySelectorAll('#progressContent .progress-card')]
-        .map((card) => card.textContent).filter((text) => /Quiz stages/.test(text)).length,
-      signature: document.body.textContent.includes('Developed by RONUS Eldo'),
-    }));
+    const progress = await ev(() => {
+      const cards = [...document.querySelectorAll('#progressContent .progress-card')];
+      return {
+        screen: document.getElementById('screen-progress').classList.contains('is-active'),
+        cards: cards.length,
+        stages: cards.map((card) => card.textContent).filter((text) => /Quiz stages/.test(text)).length,
+        daily: cards.some((card) => /Daily streak & XP goal/.test(card.textContent)),
+        signature: document.body.textContent.includes('Developed by Ronus Eldo'),
+      };
+    });
     await ev(() => document.querySelector('#screen-progress [data-back="menu"]').click());
     await sleep(120);
     await ev(() => document.getElementById('dailyBtn').click());
@@ -730,7 +733,8 @@ try {
       return out;
     });
     await sleep(120);
-    if (progress.screen !== true || progress.cards !== 5 || progress.stages !== 1 || !progress.signature) {
+    if (progress.screen !== true || progress.cards !== 6 || progress.stages !== 1
+      || !progress.daily || !progress.signature) {
       throw new Error(`progress dashboard failed: ${JSON.stringify(progress)}`);
     }
     if (!daily.active || daily.stage !== 2 || daily.count !== 5

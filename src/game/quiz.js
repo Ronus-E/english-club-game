@@ -52,29 +52,35 @@ export class Quiz {
     this.onEnd = onEnd || (() => {});
     this.onQuit = null;
     this.onProgress = null;
+    this.onHeartsChange = null;
     this.session = null;
     this.level = null;
     this.stage = null;
+    this.mode = 'exam';
     this.total = 0;
   }
 
   get isActive() { return Boolean(this.session) && this.activities.isOpen; }
 
-  start(level, seed = Date.now(), stage = null) {
+  start(level, seed = Date.now(), stage = null, { mode = 'exam' } = {}) {
     const chosenStage = normalizeStage(stage == null ? this.store.stageState(level).current : stage);
+    const lesson = mode === 'lesson';
     const items = buildStageQuiz(level, chosenStage, seed);
     this.level = level;
     this.stage = chosenStage;
+    this.mode = lesson ? 'lesson' : 'exam';
     this.total = items.length;
     this.session = newSession(level, chosenStage);
     this.activities.open({
-      kicker: `${level} · Stage ${chosenStage} · ${items.length} questions`,
-      title: `${LEVEL_INFO[level]?.short || level} quiz`,
-      icon: '★',
+      kicker: `${level} · Stage ${chosenStage} · ${items.length} questions${lesson ? ' · lesson' : ''}`,
+      title: `${LEVEL_INFO[level]?.short || level} ${lesson ? 'lesson' : 'quiz'}`,
+      icon: lesson ? '📘' : '★',
       skill: null,
       items,
-      silent: true,
-      noQuit: true,
+      silent: !lesson,
+      noQuit: !lesson,
+      hearts: lesson,
+      getHearts: () => this.store.heartsState(),
       finishLabel: 'See my report',
       onAnswer: ({ item, correct, response }) => {
         if (!this.session) return;
@@ -83,17 +89,24 @@ export class Quiz {
         });
         this.onProgress?.(this.session, item);
       },
+      onHeartLoss: lesson ? () => {
+        const hearts = this.store.loseHeart();
+        this.onHeartsChange?.(hearts);
+        return hearts;
+      } : null,
       onQuit: () => this.abandon(),
-      onFinish: () => this.finish(),
+      onFinish: (summary) => this.finish(summary),
     });
   }
 
-  finish() {
+  finish(summary = null) {
     if (!this.session) return null;
     const session = this.session;
     session.endedAt = Date.now();
     const profile = this.store.get();
     const result = computeResults(session, profile.best[session.level] || 0);
+    result.mode = this.mode || 'exam';
+    result.outOfHearts = Boolean(summary?.outOfHearts);
     // Evaluate before recordSession mutates the stored profile.
     const unlocked = evaluateAchievements({ session, result, profile });
     const review = buildReview(session);

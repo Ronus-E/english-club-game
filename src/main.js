@@ -7,6 +7,7 @@ import { AudioEngine } from './core/audio.js';
 import { UI } from './ui/screens.js';
 import { AmbientField, drawLogo, drawShareCard } from './ui/decor.js';
 import { ActivityRunner } from './ui/activities.js';
+import { confettiBurst } from './ui/effects.js';
 import { Quiz } from './game/quiz.js';
 import {
   getExercises, getPlacementQuestions, getExerciseById, getExercisesByTag,
@@ -46,6 +47,7 @@ function boot() {
       skill: ui.el.activitySkill,
       icon: ui.el.activityIcon,
       quit: ui.el.activityQuit,
+      hearts: ui.el.activityHearts,
     },
     audio,
     getSettings: () => store.getSettings(),
@@ -66,10 +68,19 @@ function boot() {
     onEnd: ({ result, unlocked, review }) => {
       lastResult = result;
       ui.renderResults(result, { unlocked, review });
+      ui.updateProfile();
       ui.renderProgress();
       ui.renderTagSelect();
       ui.showScreen('results');
-      if (result.levelCompleted) {
+      if (!result.outOfHearts && Number.isFinite(result.percent) && result.percent >= 50) {
+        confettiBurst({
+          count: result.levelCompleted ? 170 : result.stagePassed ? 120 : 70,
+          duration: result.levelCompleted ? 2800 : 2200,
+        });
+      }
+      if (result.outOfHearts) {
+        ui.toast('Out of hearts — refill them from the menu (free, offline) to keep learning.', { warn: true, ms: 5200 });
+      } else if (result.levelCompleted) {
         audio.playLevelSong(result.level);
         ui.toast(`All ${QUIZ_STAGES} stages cleared at ${result.level}! Level complete.`, { ms: 5200 });
       } else if (result.stagePassed) {
@@ -80,6 +91,7 @@ function boot() {
       }
     },
   });
+  quiz.onHeartsChange = () => ui.updateProfile();
   quiz.onProgress = (session) => {
     const total = quiz.total || session.answers.length || 1;
     ui.setQuizStatus(Math.min(session.answers.length + 1, total), total);
@@ -111,8 +123,9 @@ function boot() {
   };
 
   let pendingStage = null;
+  let stageMode = 'exam';
 
-  const launchStage = (level, seed, stage, label) => {
+  const launchStage = (level, seed, stage, label, mode = 'exam') => {
     const chosenStage = normalizeStage(stage);
     const total = stageQuestionCount(chosenStage);
     ui.closeAllOverlays();
@@ -124,25 +137,27 @@ function boot() {
     lastResult = null;
     pendingStage = null;
     audio.setMusicStage(chosenStage);
-    quiz.start(level, seed ?? Date.now(), chosenStage);
+    quiz.start(level, seed ?? Date.now(), chosenStage, { mode });
   };
 
-  const startQuiz = (level, seed = null, stage = null, label = null) => {
+  const startQuiz = (level, seed = null, stage = null, label = null, mode = stageMode) => {
     const name = ui.el.playerNameInput?.value || store.get().name;
     store.setName(name);
     store.setLevel(level);
     const chosenStage = normalizeStage(stage ?? store.stageState(level).current);
     const total = stageQuestionCount(chosenStage);
-    pendingStage = { level, seed, stage: chosenStage, label };
+    pendingStage = { level, seed, stage: chosenStage, label, mode };
     ui.closeAllOverlays();
     ui.renderStageWelcome({ level, stage: chosenStage, total, label });
     ui.openOverlay('stage');
   };
 
-  const openStageSelect = () => {
+  const openStageSelect = (mode = stageMode) => {
     const level = store.get().level;
+    stageMode = mode === 'lesson' ? 'lesson' : 'exam';
     ui.renderStageGrid(level, {
-      onPick: (stage) => startQuiz(level, null, stage),
+      onPick: (stage) => startQuiz(level, null, stage, null, stageMode),
+      mode: stageMode,
     });
     ui.updateProfile();
     ui.showScreen('stages');
@@ -232,15 +247,6 @@ function boot() {
     audio.startMusic();
   };
 
-  const openCurrentStage = (fresh = false) => {
-    quickBoot();
-    const level = store.get().level;
-    const stage = fresh ? 1 : store.stageState(level).current;
-    ui.showScreen('menu');
-    ui.updateProfile();
-    startQuiz(level, null, stage, fresh ? 'Fresh run' : 'Continue run');
-  };
-
   const openMenu = () => {
     quickBoot();
     ui.showScreen('menu');
@@ -249,7 +255,21 @@ function boot() {
 
   ui.el.bootBtn?.addEventListener('click', () => openMenu());
 
-  ui.el.playBtn?.addEventListener('click', () => { audio.play('fanfare'); openStageSelect(); });
+  ui.el.playBtn?.addEventListener('click', () => { audio.play('fanfare'); openStageSelect('exam'); });
+  ui.el.lessonBtn?.addEventListener('click', () => { audio.play('fanfare'); openStageSelect('lesson'); });
+  ui.el.modeExamBtn?.addEventListener('click', () => { audio.play('click'); openStageSelect('exam'); });
+  ui.el.modeLessonBtn?.addEventListener('click', () => { audio.play('click'); openStageSelect('lesson'); });
+  ui.el.refillHeartsBtn?.addEventListener('click', () => {
+    const hearts = store.heartsState();
+    if (hearts.left >= hearts.max) {
+      ui.toast('Hearts are already full.', { ms: 2200 });
+      return;
+    }
+    audio.play('fanfare');
+    store.refillHearts();
+    ui.updateProfile();
+    ui.toast('Hearts refilled — free and offline.', { ms: 3000 });
+  });
   ui.el.stageLevelBtn?.addEventListener('click', () => { audio.play('click'); openLevelSelect(); });
   ui.el.levelContinueBtn?.addEventListener('click', () => {
     audio.play('fanfare');
@@ -273,7 +293,7 @@ function boot() {
     const level = store.get().level;
     const iso = todayIso();
     const stage = store.stageState(level).current;
-    startQuiz(level, dailySeed(iso), stage, `Daily challenge · ${iso}`);
+    startQuiz(level, dailySeed(iso), stage, `Daily challenge · ${iso}`, 'exam');
     ui.toast(`Daily challenge for ${iso} — stage ${stage} uses the same questions for everyone today.`, { ms: 4200 });
   });
   const shareGame = async () => {
@@ -384,10 +404,15 @@ function boot() {
   ui.el.stageContinueBtn?.addEventListener('click', () => {
     if (!pendingStage) { ui.closeOverlay('stage'); return; }
     audio.play('fanfare');
-    const { level, seed, stage, label } = pendingStage;
-    launchStage(level, seed, stage, label);
+    const { level, seed, stage, label, mode } = pendingStage;
+    launchStage(level, seed, stage, label, mode);
   });
-  ui.el.stageRestartBtn?.addEventListener('click', () => openCurrentStage(true));
+  ui.el.stageRestartBtn?.addEventListener('click', () => {
+    if (!pendingStage) { ui.closeOverlay('stage'); return; }
+    audio.play('fanfare');
+    const { level, mode } = pendingStage;
+    startQuiz(level, null, 1, 'Fresh run', mode);
+  });
   ui.el.stageBackBtn?.addEventListener('click', () => {
     audio.play('close');
     pendingStage = null;
@@ -399,11 +424,11 @@ function boot() {
     audio.play('click');
     const level = lastResult?.level || store.get().level;
     const next = Number(ui.el.nextStageBtn.dataset.stage) || ((lastResult?.stage || 1) + 1);
-    startQuiz(level, null, next);
+    startQuiz(level, null, next, null, lastResult?.mode || 'exam');
   });
   ui.el.replayBtn?.addEventListener('click', () => {
     audio.play('click');
-    startQuiz(lastResult?.level || store.get().level, null, lastResult?.stage ?? null);
+    startQuiz(lastResult?.level || store.get().level, null, lastResult?.stage ?? null, null, lastResult?.mode || 'exam');
   });
   ui.el.reviewMistakesBtn?.addEventListener('click', () => {
     audio.play('click');
@@ -505,6 +530,7 @@ function boot() {
       applyGraphicsSettings(settings);
       if (key === 'musicOn' && value) audio.startMusic();
       if (key === 'musicOn' && !value) audio.stopMusic();
+      if (key === 'dailyGoalXp') { ui.updateProfile(); ui.renderProgress(); }
       if (key === 'music' || key === 'sfx') audio.play('select');
     },
   });

@@ -16,6 +16,7 @@ export const DEFAULT_SETTINGS = {
   highContrast: false,
   largeText: false,
   weeklyGoal: 3,
+  dailyGoalXp: 30,
 };
 
 const MAX_MISTAKES = 80;
@@ -42,6 +43,9 @@ export function defaultProfile() {
     mistakes: {},
     history: [],
     lastSession: null,
+    streak: { current: 0, best: 0, lastDate: '' },
+    dailyXp: { date: '', earned: 0 },
+    hearts: { date: '', left: 5 },
     settings: { ...DEFAULT_SETTINGS },
   };
 }
@@ -66,6 +70,10 @@ export function sanitizeSettings(raw, base = DEFAULT_SETTINGS) {
   if ('weeklyGoal' in raw) {
     const goal = Number(raw.weeklyGoal);
     if (Number.isFinite(goal)) out.weeklyGoal = Math.round(clamp(goal, 1, 14));
+  }
+  if ('dailyGoalXp' in raw) {
+    const goal = Number(raw.dailyGoalXp);
+    if (Number.isFinite(goal)) out.dailyGoalXp = Math.round(clamp(goal, 10, 200));
   }
   return out;
 }
@@ -113,6 +121,49 @@ function sanitizeBest(raw) {
   }
   return out;
 }
+
+function isoDayNumber(iso) {
+  const parts = String(iso).slice(0, 10).split('-').map(Number);
+  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) return null;
+  return Math.floor(Date.UTC(parts[0], parts[1] - 1, parts[2]) / 86400000);
+}
+
+export function dayDiff(isoA, isoB) {
+  const a = isoDayNumber(isoA);
+  const b = isoDayNumber(isoB);
+  if (a == null || b == null) return null;
+  return b - a;
+}
+
+function sanitizeStreak(raw) {
+  const base = { current: 0, best: 0, lastDate: '' };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  const lastDate = typeof raw.lastDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.lastDate) ? raw.lastDate : '';
+  const current = Math.round(clamp(Number(raw.current) || 0, 0, 10000));
+  const best = Math.round(clamp(Number(raw.best) || 0, 0, 10000));
+  return { current, best: Math.max(best, current), lastDate };
+}
+
+function sanitizeDailyXp(raw, today = todayIso()) {
+  const base = { date: today, earned: 0 };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  const date = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : today;
+  const earned = Math.round(clamp(Number(raw.earned) || 0, 0, 100000));
+  return date === today ? { date, earned } : { date: today, earned: 0 };
+}
+
+const MAX_HEARTS = 5;
+
+function sanitizeHearts(raw, today = todayIso()) {
+  const base = { date: today, left: MAX_HEARTS };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  const date = typeof raw.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : today;
+  const rawLeft = Number(raw.left);
+  const left = Number.isFinite(rawLeft) ? Math.round(clamp(rawLeft, 0, MAX_HEARTS)) : MAX_HEARTS;
+  return date === today ? { date, left } : { date: today, left: MAX_HEARTS };
+}
+
+export { MAX_HEARTS };
 
 /**
  * Stage progress per level: one unlocked stage (1..10) and the best percent
@@ -182,6 +233,7 @@ function sanitizeSkills(raw) {
 function mergeProfile(raw) {
   const base = defaultProfile();
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+  const today = todayIso();
   const profile = {
     ...base,
     ...raw,
@@ -191,6 +243,9 @@ function mergeProfile(raw) {
     skills: sanitizeSkills(raw.skills),
     mistakes: sanitizeMistakes(raw.mistakes),
     history: sanitizeHistory(raw.history),
+    streak: sanitizeStreak(raw.streak),
+    dailyXp: sanitizeDailyXp(raw.dailyXp, today),
+    hearts: sanitizeHearts(raw.hearts, today),
     settings: sanitizeSettings(raw.settings, base.settings),
   };
   profile.version = 3;
@@ -334,8 +389,21 @@ export class ProfileStore {
       const prev = p.skills[skill] || { correct: 0, total: 0 };
       p.skills[skill] = { correct: prev.correct + stat.correct, total: prev.total + stat.total };
     }
+    // Duolingo-like offline: streak + daily XP goal.
+    const today = p.lastSession.date;
+    const streak = sanitizeStreak(p.streak);
+    if (streak.lastDate !== today) {
+      const diff = dayDiff(streak.lastDate, today);
+      const current = diff === 1 ? streak.current + 1 : 1;
+      p.streak = { current, best: Math.max(streak.best, current), lastDate: today };
+    } else {
+      p.streak = streak;
+    }
+    const daily = sanitizeDailyXp(p.dailyXp, today);
+    daily.earned += Math.max(0, Math.round(Number(result.xpGained) || 0));
+    p.dailyXp = daily;
     this.save();
-    return { xpGained: result.xpGained, newBest, best: p.best[result.level] || 0, previousBest };
+    return { xpGained: result.xpGained, newBest, best: p.best[result.level] || 0, previousBest, streak: p.streak.current, dailyXp: daily.earned };
   }
 
   /* --------------------------------------------------------- mistake book */
@@ -399,6 +467,66 @@ export class ProfileStore {
 
   weeklyGoal() {
     return this.profile.settings.weeklyGoal;
+  }
+
+  /* ----------------------------------------------------- streak & daily */
+  touchStreak(iso = todayIso()) {
+    const p = this.profile;
+    const streak = sanitizeStreak(p.streak);
+    if (streak.lastDate === iso) {
+      p.streak = streak;
+      return { current: streak.current, best: streak.best, increased: false };
+    }
+    const diff = dayDiff(streak.lastDate, iso);
+    const current = diff === 1 ? streak.current + 1 : 1;
+    const best = Math.max(streak.best, current);
+    p.streak = { current, best, lastDate: iso };
+    this.save();
+    return { current, best, increased: true };
+  }
+
+  getStreak(iso = todayIso()) {
+    const streak = sanitizeStreak(this.profile.streak);
+    if (!streak.lastDate) return { current: 0, best: streak.best, lastDate: '' };
+    const diff = dayDiff(streak.lastDate, iso);
+    if (diff === 0) return streak;
+    if (diff === 1) return streak; // still active until end of today
+    return { current: 0, best: streak.best, lastDate: streak.lastDate };
+  }
+
+  recordDailyXp(amount, iso = todayIso()) {
+    const daily = sanitizeDailyXp(this.profile.dailyXp, iso);
+    daily.earned += Math.max(0, Math.round(Number(amount) || 0));
+    this.profile.dailyXp = daily;
+    this.save();
+    return this.getDailyXp(iso);
+  }
+
+  getDailyXp(iso = todayIso()) {
+    const daily = sanitizeDailyXp(this.profile.dailyXp, iso);
+    const goal = this.profile.settings.dailyGoalXp || DEFAULT_SETTINGS.dailyGoalXp;
+    return { earned: daily.earned, goal, ratio: Math.min(1, daily.earned / goal), met: daily.earned >= goal };
+  }
+
+  /* ------------------------------------------------------------- hearts */
+  heartsState(iso = todayIso()) {
+    const hearts = sanitizeHearts(this.profile.hearts, iso);
+    this.profile.hearts = hearts;
+    return { left: hearts.left, max: MAX_HEARTS };
+  }
+
+  loseHeart(iso = todayIso()) {
+    const hearts = sanitizeHearts(this.profile.hearts, iso);
+    hearts.left = Math.max(0, hearts.left - 1);
+    this.profile.hearts = hearts;
+    this.save();
+    return { left: hearts.left, max: MAX_HEARTS, empty: hearts.left <= 0 };
+  }
+
+  refillHearts(iso = todayIso()) {
+    this.profile.hearts = { date: iso, left: MAX_HEARTS };
+    this.save();
+    return this.heartsState(iso);
   }
 
   /* -------------------------------------------------------------- stages */
@@ -487,7 +615,7 @@ export class ProfileStore {
     if (!source || typeof source !== 'object' || Array.isArray(source)) {
       throw new Error('This file does not contain a quiz profile.');
     }
-    const known = ['name', 'xp', 'missions', 'best', 'stages', 'achievements', 'skills', 'mistakes', 'history', 'settings'];
+    const known = ['name', 'xp', 'missions', 'best', 'stages', 'achievements', 'skills', 'mistakes', 'history', 'settings', 'streak', 'dailyXp', 'hearts'];
     if (!known.some((key) => key in source)) {
       throw new Error('The profile has no recognised fields.');
     }

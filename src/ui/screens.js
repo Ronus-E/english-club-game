@@ -23,12 +23,13 @@ export class UI {
     this.el = {};
     const ids = [
       'app', 'offlineBanner', 'bootBtn', 'bootStatus',
-      'playBtn', 'practiceBtn', 'dailyBtn', 'shareBtn', 'howBtn', 'achievementsBtn', 'settingsBtn',
+      'playBtn', 'lessonBtn', 'practiceBtn', 'dailyBtn', 'shareBtn', 'howBtn', 'achievementsBtn', 'settingsBtn',
       'comebackCard', 'comebackCount', 'comebackBtn',
       'aboutBtn', 'installBtn', 'installHint', 'progressBtn', 'progressHint',
       'profileName', 'profileStats', 'profileAvatar', 'storageBadge',
+      'streakCount', 'dailyXpText', 'dailyXpBar', 'heartsCount', 'refillHeartsBtn',
       'levelGrid', 'levelContinueBtn', 'placementBtn', 'playerNameInput',
-      'stageGrid', 'stagesTitle', 'stagesLead', 'stageLevelBtn',
+      'stageGrid', 'stagesTitle', 'stagesLead', 'stageLevelBtn', 'modeExamBtn', 'modeLessonBtn', 'modeHint',
       'quizQuitBtn', 'quizOpenBtn', 'quizKicker', 'quizTitle', 'quizStatus', 'quizPips',
       'resultScore', 'resultMax', 'resultGrade', 'resultXp', 'newBest',
       'resultCorrect', 'resultWrong', 'resultsBadgeCanvas', 'skillReport',
@@ -43,20 +44,21 @@ export class UI {
       'resetProgressBtn',
       'musicVolume', 'musicVolumeOut', 'sfxVolume', 'sfxVolumeOut', 'musicToggle',
       'reducedGraphics', 'reduceMotion', 'highContrast', 'largeText',
-      'weeklyGoal', 'weeklyGoalOut', 'exportBtn', 'importBtn', 'importFile',
+      'weeklyGoal', 'weeklyGoalOut', 'dailyGoalXp', 'dailyGoalXpOut', 'exportBtn', 'importBtn', 'importFile',
       'updateBanner', 'updateBtn',
       'confirmTitle', 'confirmText', 'confirmYes', 'confirmNo',
       'overlayRoot', 'overlay-settings', 'overlay-help', 'overlay-about',
       'overlay-stage', 'overlay-activity', 'overlay-confirm',
       'toast',
       'activityBody', 'activityFoot', 'activityTitle', 'activityKicker',
-      'activityCounter', 'activitySkill', 'activityQuit', 'activityIcon',
+      'activityCounter', 'activitySkill', 'activityQuit', 'activityIcon', 'activityHearts',
     ];
     for (const id of ids) this.el[id] = document.getElementById(id);
     this.screens = new Map(SCREEN_IDS.map((id) => [id, document.getElementById(`screen-${id}`)]));
     this.overlays = new Map(OVERLAY_IDS.map((id) => [id, document.getElementById(`overlay-${id}`)]));
     this.toastTimer = 0;
     this.currentScreen = 'splash';
+    this._hudPrev = { streak: null, xp: null, hearts: null };
     this.el['overlayRoot'].hidden = true;
   }
 
@@ -111,6 +113,7 @@ export class UI {
   /* -------------------------------------------------------------- profile */
   updateProfile() {
     this.renderComeback();
+    this.renderHud();
     const p = this.store.get();
     const info = levelFromXp(p.xp);
     const best = Math.max(0, ...Object.values(p.best));
@@ -135,6 +138,44 @@ export class UI {
       this.el.levelProgressBar.style.width = `${Math.round(info.ratio * 100)}%`;
     }
     if (this.el.bestScore) this.el.bestScore.textContent = best ? `${best}%` : '—';
+  }
+
+  renderHud() {
+    const streak = this.store.getStreak();
+    const daily = this.store.getDailyXp();
+    const hearts = this.store.heartsState();
+    const pop = (el) => {
+      const pill = el?.closest?.('.hud-pill');
+      if (!pill) return;
+      pill.classList.remove('is-pop');
+      void pill.offsetWidth;
+      pill.classList.add('is-pop');
+    };
+    if (streak.current !== this._hudPrev.streak) {
+      if (this._hudPrev.streak !== null) pop(this.el.streakCount);
+      this._hudPrev.streak = streak.current;
+    }
+    if (daily.earned !== this._hudPrev.xp) {
+      if (this._hudPrev.xp !== null) pop(this.el.dailyXpText);
+      this._hudPrev.xp = daily.earned;
+    }
+    if (hearts.left !== this._hudPrev.hearts) {
+      if (this._hudPrev.hearts !== null) pop(this.el.heartsCount);
+      this._hudPrev.hearts = hearts.left;
+    }
+    if (this.el.streakCount) this.el.streakCount.textContent = String(streak.current);
+    if (this.el.dailyXpText) this.el.dailyXpText.textContent = `${daily.earned} / ${daily.goal} XP`;
+    if (this.el.dailyXpBar) {
+      this.el.dailyXpBar.style.width = `${Math.round(daily.ratio * 100)}%`;
+      const track = this.el.dailyXpBar.parentElement;
+      if (track) { track.setAttribute('aria-valuenow', String(daily.earned)); track.setAttribute('aria-valuemax', String(daily.goal)); }
+    }
+    if (this.el.heartsCount) this.el.heartsCount.textContent = String(hearts.left);
+    if (this.el.refillHeartsBtn) {
+      this.el.refillHeartsBtn.title = hearts.left < hearts.max
+        ? 'Hearts in lesson mode — click to refill offline'
+        : 'Hearts are full';
+    }
   }
 
   renderComeback() {
@@ -184,11 +225,12 @@ export class UI {
   }
 
   /* ------------------------------------------------------------ stage grid */
-  renderStageGrid(level = this.store.get().level, { onPick } = {}) {
+  renderStageGrid(level = this.store.get().level, { onPick, mode = 'exam' } = {}) {
     const grid = this.el.stageGrid;
     if (!grid) return;
     const info = LEVEL_INFO[level];
     const state = this.store.stageState(level);
+    const isLesson = mode === 'lesson';
     if (this.el.stagesTitle) {
       this.el.stagesTitle.textContent = `${info?.short || level} · ${QUIZ_STAGES} quiz stages`;
     }
@@ -196,6 +238,18 @@ export class UI {
       this.el.stagesLead.textContent = `Level ${level} · ${QUIZ_STAGES} stages of 5–9 questions. `
         + 'The difficulty rises stage by stage. Score 60% or more to unlock the next one.';
     }
+    for (const [id, active] of [['modeExamBtn', !isLesson], ['modeLessonBtn', isLesson]]) {
+      const button = this.el[id];
+      if (!button) continue;
+      button.classList.toggle('is-active', active);
+      button.setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+    if (this.el.modeHint) {
+      this.el.modeHint.textContent = isLesson
+        ? 'Lesson mode: instant corrections, 5 hearts per day (refill free offline), and stage progress saved on this device.'
+        : 'Exam mode: answers are recorded silently and corrected in the final dashboard.';
+    }
+    grid.classList.add('stage-path');
     grid.replaceChildren();
     for (const entry of state.entries) {
       const size = stageQuestionCount(entry.stage);
@@ -359,7 +413,17 @@ export class UI {
     const goal = Math.max(1, Number(p.settings.weeklyGoal) || 3);
     const done = this.store.weeklyCount();
     const ratio = Math.min(100, Math.round((done / goal) * 100));
+    const streak = this.store.getStreak();
+    const daily = this.store.getDailyXp();
     host.replaceChildren(
+      h('div', { class: 'panel progress-card' },
+        h('p', { class: 'kicker', text: 'Daily streak & XP goal' }),
+        h('h3', { text: `${streak.current} day${streak.current === 1 ? '' : 's'} · ${daily.earned} / ${daily.goal} XP` }),
+        h('div', { class: 'progress-track' }, h('i', { style: `width:${Math.round(daily.ratio * 100)}%` })),
+        h('p', { class: 'muted', text: daily.met
+          ? `Daily goal reached. Best streak: ${streak.best} day${streak.best === 1 ? '' : 's'}.`
+          : `${daily.goal - daily.earned} XP to today's goal · best streak: ${streak.best} day${streak.best === 1 ? '' : 's'}.` }),
+      ),
       h('div', { class: 'panel progress-card' },
         h('p', { class: 'kicker', text: 'This week' }),
         h('h3', { text: `${done} of ${goal} quizzes` }),
@@ -412,6 +476,7 @@ export class UI {
       musicVolume: 'music', sfxVolume: 'sfx', musicToggle: 'musicOn',
       reducedGraphics: 'reducedGraphics', reduceMotion: 'reduceMotion',
       highContrast: 'highContrast', largeText: 'largeText', weeklyGoal: 'weeklyGoal',
+      dailyGoalXp: 'dailyGoalXp',
     };
     for (const [id, key] of Object.entries(map)) {
       const input = this.el[id];
@@ -428,6 +493,7 @@ export class UI {
       musicToggle: ['musicOn', Boolean], reducedGraphics: ['reducedGraphics', Boolean],
       reduceMotion: ['reduceMotion', Boolean], highContrast: ['highContrast', Boolean],
       largeText: ['largeText', Boolean], weeklyGoal: ['weeklyGoal', Number],
+      dailyGoalXp: ['dailyGoalXp', Number],
     };
     for (const [id, [key, cast]] of Object.entries(map)) {
       const input = this.el[id];
@@ -449,6 +515,7 @@ export class UI {
     if (this.el.musicVolumeOut) this.el.musicVolumeOut.textContent = `${s.music}%`;
     if (this.el.sfxVolumeOut) this.el.sfxVolumeOut.textContent = `${s.sfx}%`;
     if (this.el.weeklyGoalOut) this.el.weeklyGoalOut.textContent = String(s.weeklyGoal);
+    if (this.el.dailyGoalXpOut) this.el.dailyGoalXpOut.textContent = String(s.dailyGoalXp);
   }
 
   applyA11yClasses() {
@@ -492,7 +559,7 @@ export class UI {
       const next = current + 1;
       const show = Boolean(result.stagePassed) && current > 0 && next <= QUIZ_STAGES;
       this.el.nextStageBtn.hidden = !show;
-      this.el.nextStageBtn.textContent = show ? `Next level → Stage ${next}` : 'Next level →';
+      this.el.nextStageBtn.textContent = show ? `Next stage → Stage ${next}` : 'Next stage →';
       this.el.nextStageBtn.dataset.stage = show ? String(next) : '';
       this.el.nextStageBtn.dataset.level = show ? result.level : '';
     }

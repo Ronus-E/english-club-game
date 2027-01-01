@@ -14,6 +14,7 @@ import {
   ProfileStore, defaultProfile, levelFromXp, STORAGE_KEY, LEVEL_XP,
   sanitizeSettings, sanitizeMistakes, sanitizeHistory, sanitizeStages,
   weekKey, EXPORT_APP, STAGE_COUNT, STAGE_PASS_PERCENT, selectComeback,
+  dayDiff, MAX_HEARTS,
 } from '../src/core/storage.js';
 import { createRng, shuffle, sample, normalizeText, todayIso } from '../src/core/util.js';
 import {
@@ -728,6 +729,99 @@ test('settings sanitizers clamp weekly goal and reject bad types', () => {
   assert.equal(s.largeText, true);
   assert.equal(s.music, 0);
   assert.equal(sanitizeSettings(null).weeklyGoal, 3);
+  assert.equal(sanitizeSettings(null).dailyGoalXp, 30);
+  assert.equal(sanitizeSettings({ dailyGoalXp: 5 }).dailyGoalXp, 10);
+  assert.equal(sanitizeSettings({ dailyGoalXp: 999 }).dailyGoalXp, 200);
+  assert.equal(sanitizeSettings({ dailyGoalXp: 'nope' }).dailyGoalXp, 30);
+});
+
+test('daily streak increments once per day and resets after a gap', () => {
+  const store = storeWith();
+  assert.deepEqual(store.getStreak('2026-12-01'), { current: 0, best: 0, lastDate: '' });
+  assert.equal(store.touchStreak('2026-12-01').current, 1);
+  assert.equal(store.touchStreak('2026-12-01').increased, false);
+  assert.equal(store.touchStreak('2026-12-02').current, 2);
+  assert.equal(store.touchStreak('2026-12-03').current, 3);
+  assert.equal(store.getStreak('2026-12-04').current, 3);
+  assert.equal(store.getStreak('2026-12-05').current, 0);
+  assert.equal(store.getStreak('2026-12-05').best, 3);
+  assert.equal(store.touchStreak('2026-12-05').current, 1);
+  assert.equal(store.getStreak('2026-12-05').best, 3);
+  assert.equal(dayDiff('2026-12-01', '2026-12-02'), 1);
+  assert.equal(dayDiff('bad', '2026-12-02'), null);
+});
+
+test('daily XP accumulates, reaches the goal and resets on a new day', () => {
+  const store = storeWith();
+  store.setSetting('dailyGoalXp', 50);
+  assert.deepEqual(store.getDailyXp('2026-12-01'), { earned: 0, goal: 50, ratio: 0, met: false });
+  const half = store.recordDailyXp(25, '2026-12-01');
+  assert.equal(half.earned, 25);
+  assert.equal(half.met, false);
+  const full = store.recordDailyXp(30, '2026-12-01');
+  assert.equal(full.earned, 55);
+  assert.equal(full.ratio, 1);
+  assert.equal(full.met, true);
+  assert.equal(store.getDailyXp('2026-12-02').earned, 0);
+});
+
+test('hearts drain on mistakes, refill offline and tolerate missing fields', () => {
+  const mem = new MemoryStorage();
+  mem.setItem(STORAGE_KEY, JSON.stringify({ xp: 0, hearts: { date: todayIso() } }));
+  const store = new ProfileStore(mem);
+  assert.deepEqual(store.heartsState(), { left: MAX_HEARTS, max: MAX_HEARTS });
+  for (let i = 0; i < MAX_HEARTS - 1; i++) store.loseHeart();
+  assert.deepEqual(store.heartsState(), { left: 1, max: MAX_HEARTS });
+  const empty = store.loseHeart();
+  assert.equal(empty.left, 0);
+  assert.equal(empty.empty, true);
+  assert.equal(store.loseHeart().left, 0);
+  assert.deepEqual(store.refillHearts(), { left: MAX_HEARTS, max: MAX_HEARTS });
+});
+
+test('a finished session updates both the streak and the daily XP counter', () => {
+  const store = storeWith();
+  const result = computeResults(fullSession('A1'));
+  store.recordSession(result);
+  const today = todayIso();
+  assert.equal(store.getStreak(today).current, 1);
+  assert.equal(store.getDailyXp(today).earned, result.xpGained);
+  store.recordSession(computeResults(fullSession('A1')));
+  assert.equal(store.getStreak(today).current, 1);
+  assert.equal(store.getDailyXp(today).earned, result.xpGained * 2);
+});
+
+test('lesson mode uses hearts and instant feedback while exam mode stays silent', () => {
+  const store = storeWith();
+  const opened = [];
+  let heartsChanges = 0;
+  let ended = null;
+  const activities = {
+    isOpen: true,
+    open(config) { opened.push(config); },
+    close() { this.isOpen = false; },
+  };
+  const quiz = new Quiz({ store, activities, onEnd: (event) => { ended = event; } });
+  quiz.onHeartsChange = () => { heartsChanges += 1; };
+  quiz.start('A1', 321, 1, { mode: 'lesson' });
+  const lesson = opened[0];
+  assert.equal(lesson.silent, false);
+  assert.equal(lesson.noQuit, false);
+  assert.equal(lesson.hearts, true);
+  assert.equal(typeof lesson.getHearts, 'function');
+  assert.equal(lesson.getHearts().left, MAX_HEARTS);
+  assert.equal(lesson.onHeartLoss().left, MAX_HEARTS - 1);
+  assert.equal(heartsChanges, 1);
+  assert.equal(store.heartsState().left, MAX_HEARTS - 1);
+  lesson.onAnswer({ item: lesson.items[0], correct: false, response: 'x' });
+  lesson.onFinish({ outOfHearts: true });
+  assert.equal(ended.result.mode, 'lesson');
+  assert.equal(ended.result.outOfHearts, true);
+
+  quiz.start('A1', 321, 1);
+  assert.equal(opened[1].silent, true);
+  assert.equal(opened[1].noQuit, true);
+  assert.equal(opened[1].hearts, false);
 });
 
 test('week keys start on Monday and stay stable inside one week', () => {

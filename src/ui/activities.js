@@ -64,8 +64,13 @@ export class ActivityRunner {
     this.index = 0;
     this.answers = [];
     this.phase = 'question';
+    this.outOfHearts = false;
     this.overlay.hidden = false;
     if (this.els.quit) this.els.quit.hidden = Boolean(config.noQuit);
+    if (this.els.hearts) {
+      this.els.hearts.hidden = !config.hearts;
+      if (config.hearts) this.renderHearts(config.getHearts?.());
+    }
     this.syncRoot();
     this.isFinal = Boolean(this.config.final);
     this.els.panel?.classList.toggle('is-final', this.isFinal);
@@ -82,8 +87,29 @@ export class ActivityRunner {
     this.timers = [];
     this.overlay.hidden = true;
     if (this.els.quit) this.els.quit.hidden = false;
+    if (this.els.hearts) this.els.hearts.hidden = true;
+    this._renderedHearts = null;
     this.config = null;
     this.syncRoot();
+  }
+
+  renderHearts(state) {
+    const el = this.els.hearts;
+    if (!el || !state) return;
+    const left = Math.max(0, Number(state.left) || 0);
+    const max = Math.max(left, Number(state.max) || 5);
+    const previous = this._renderedHearts;
+    el.hidden = false;
+    el.textContent = '♥'.repeat(left) + '♡'.repeat(max - left);
+    el.setAttribute('aria-label', `${left} of ${max} hearts left`);
+    el.classList.toggle('is-empty', left <= 0);
+    if (previous != null && left < previous) {
+      el.classList.remove('is-hit');
+      void el.offsetWidth;
+      el.classList.add('is-hit');
+      this.later(() => el.classList.remove('is-hit'), 520);
+    }
+    this._renderedHearts = left;
   }
 
   later(fn, ms) {
@@ -164,6 +190,7 @@ export class ActivityRunner {
     const words = shuffle(item.pairs.map((p) => p.term));
     const pictures = shuffle(item.pairs.map((p) => p.icon));
     this.matchState = { selected: null, matched: new Set(), pairings: [], mistakes: 0 };
+    this.matchHint = null;
 
     const wordCol = h('div', { style: 'display:grid;gap:8px' });
     const picCol = h('div', { style: 'display:grid;gap:8px' });
@@ -200,9 +227,15 @@ export class ActivityRunner {
     if (this.answered || cell.classList.contains('is-done')) return;
     const selected = this.matchState.selected;
     if (!selected) {
-      this.els.body.append(h('p', { class: 'micro muted', text: 'Choose a word first, then its picture.' }));
+      if (!this.matchHint) {
+        this.matchHint = h('p', { class: 'micro muted', text: 'Choose a word first, then its picture.' });
+        this.els.body.append(this.matchHint);
+      }
+      this.matchHint.hidden = false;
+      this.audio.play('select');
       return;
     }
+    if (this.matchHint) this.matchHint.hidden = true;
     const pair = this.item.pairs.find((p) => p.term === selected.word);
     const good = Boolean(pair && pair.icon === icon);
 
@@ -331,7 +364,6 @@ export class ActivityRunner {
       placeholder: 'Write your answer in English',
       autocomplete: 'off',
       spellcheck: 'false',
-      style: 'width:100%;min-height:48px;padding:10px 12px;background:#0a1024;border:2px solid var(--line);border-radius:4px;color:var(--text);font-size:15px',
     });
     this.shortInput = input;
     this.els.body.append(input);
@@ -393,17 +425,31 @@ export class ActivityRunner {
     }
     this.els.body.scrollTop = this.els.body.scrollHeight;
     this.config.onAnswer?.(this.lastAnswer);
+    let outOfHearts = false;
+    if (this.config.hearts && correct === false) {
+      const state = this.config.onHeartLoss?.(this.lastAnswer) || this.config.getHearts?.();
+      this.renderHearts(state);
+      outOfHearts = Boolean(state && state.left <= 0);
+    }
+    this.outOfHearts = outOfHearts;
     const isLast = this.index >= this.config.items.length - 1;
     this.els.foot.replaceChildren();
     this.els.foot.append(h('button', {
       class: 'btn btn-primary', type: 'button',
       onclick: () => this.advance(),
-    }, isLast ? (this.config.finishLabel || 'See results') : 'Continue ▸'));
+    }, outOfHearts ? 'Out of hearts — see results' : isLast ? (this.config.finishLabel || 'See results') : 'Continue ▸'));
     this.lastWasGood = good;
     this.primaryBtn = null;
   }
 
   advance() {
+    if (this.outOfHearts) {
+      const cfg = this.config;
+      const summary = { ...this.summarise(), outOfHearts: true };
+      this.close();
+      cfg.onFinish?.(summary);
+      return;
+    }
     if (this.index >= this.config.items.length - 1) {
       const cfg = this.config;
       const summary = this.summarise();

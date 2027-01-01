@@ -1,77 +1,99 @@
 /**
- * Small canvas decorations: splash logo, ambient starfield, avatar preview and
- * the results badge. All drawn procedurally, no image files.
+ * Small canvas decorations: splash mascot logo, ambient floating dots, results
+ * badge and share card. All drawn procedurally, no image files. Light theme.
  */
 import { hashString } from '../core/util.js';
 
+/** Original fox mascot, drawn locally (no third-party character). */
 export function drawLogo(canvas, time = 0) {
   const ctx = canvas.getContext('2d');
-  const w = canvas.width;
-  const h = canvas.height;
-  ctx.imageSmoothingEnabled = false;
+  const w = canvas.width || 192;
+  const h = canvas.height || 192;
   ctx.clearRect(0, 0, w, h);
-
+  const u = w / 120;
   const cx = w / 2;
-  const cy = h / 2 - 4;
-  const r = w * 0.3;
-  const u = Math.max(2, Math.round(w / 44));
+  const cy = h / 2;
 
-  // orbit ring
-  ctx.strokeStyle = 'rgba(255,200,87,.5)';
-  ctx.lineWidth = u;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, r * 1.35, r * 0.55, -0.35, 0, Math.PI * 2);
-  ctx.stroke();
-
-  // globe body
-  ctx.fillStyle = '#12224d';
-  ctx.beginPath();
-  ctx.arc(cx, cy, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = '#63c5ff';
-  ctx.lineWidth = u;
-  ctx.stroke();
-
-  // latitude / longitude pixel lines
   ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(u, u);
+
+  // Soft badge backdrop
+  ctx.fillStyle = '#f1ffe4';
   ctx.beginPath();
-  ctx.arc(cx, cy, r - u, 0, Math.PI * 2);
-  ctx.clip();
-  ctx.fillStyle = 'rgba(92,225,166,.35)';
-  for (let i = -2; i <= 2; i++) {
-    ctx.fillRect(cx - r, cy + i * r * 0.36 - u / 2, r * 2, Math.max(1, u * 0.6));
+  ctx.arc(0, 2, 56, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = '#d7ffb8';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Orbiting sparkles
+  const a = time * 0.9;
+  const dots = [
+    { angle: a, radius: 59, color: '#ffc800' },
+    { angle: a + 2.1, radius: 57, color: '#1cb0f6' },
+    { angle: a + 4.2, radius: 58, color: '#ce82ff' },
+  ];
+  for (const d of dots) {
+    ctx.fillStyle = d.color;
+    ctx.beginPath();
+    ctx.arc(Math.cos(d.angle) * d.radius, Math.sin(d.angle) * d.radius + 2, 4.5, 0, Math.PI * 2);
+    ctx.fill();
   }
-  ctx.fillStyle = 'rgba(99,197,255,.4)';
-  for (let i = -2; i <= 2; i++) {
-    ctx.fillRect(cx + i * r * 0.34 - u / 2, cy - r, Math.max(1, u * 0.6), r * 2);
-  }
-  // land masses
-  ctx.fillStyle = '#5ce1a6';
-  const blobs = [[-0.45, -0.3, 0.4, 0.28], [0.15, -0.05, 0.34, 0.45], [-0.35, 0.35, 0.3, 0.2]];
-  for (const [bx, by, bw, bh] of blobs) {
-    ctx.fillRect(cx + bx * r, cy + by * r, bw * r, bh * r);
-  }
+
+  // Bobbing fox mascot
+  const bob = Math.sin(time * 2) * 2;
+  ctx.save();
+  ctx.translate(0, bob - 2);
+
+  // ears
+  ctx.fillStyle = '#ff9600';
+  ctx.beginPath(); ctx.moveTo(-30, -16); ctx.lineTo(-36, -50); ctx.lineTo(-8, -34); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(30, -16); ctx.lineTo(36, -50); ctx.lineTo(8, -34); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#ffd8a8';
+  ctx.beginPath(); ctx.moveTo(-29, -25); ctx.lineTo(-32, -42); ctx.lineTo(-18, -33); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(29, -25); ctx.lineTo(32, -42); ctx.lineTo(18, -33); ctx.closePath(); ctx.fill();
+
+  // head
+  ctx.fillStyle = '#ff9600';
+  ctx.beginPath(); ctx.ellipse(0, 4, 40, 36, 0, 0, Math.PI * 2); ctx.fill();
+
+  // muzzle
+  ctx.fillStyle = '#fff8f0';
+  ctx.beginPath();
+  ctx.moveTo(-39, 9);
+  ctx.quadraticCurveTo(0, -12, 39, 9);
+  ctx.quadraticCurveTo(34, 41, 0, 41);
+  ctx.quadraticCurveTo(-34, 41, -39, 9);
+  ctx.closePath();
+  ctx.fill();
+
+  // eyes
+  ctx.fillStyle = '#3c3c3c';
+  ctx.beginPath(); ctx.arc(-16, -3, 4.6, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(16, -3, 4.6, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(-14.4, -4.6, 1.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(17.6, -4.6, 1.5, 0, Math.PI * 2); ctx.fill();
+
+  // nose and smile
+  ctx.fillStyle = '#3c3c3c';
+  ctx.beginPath(); ctx.ellipse(0, 10, 5, 3.8, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#3c3c3c';
+  ctx.lineWidth = 3;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(0, 14); ctx.quadraticCurveTo(0, 24, -10, 22);
+  ctx.moveTo(0, 14); ctx.quadraticCurveTo(0, 24, 10, 22);
+  ctx.stroke();
+
+  // cheeks
+  ctx.fillStyle = 'rgba(255, 200, 0, .55)';
+  ctx.beginPath(); ctx.arc(-26, 14, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(26, 14, 5, 0, Math.PI * 2); ctx.fill();
+
   ctx.restore();
-
-  // small orbiting dot
-  const angle = -0.35 + time * 0.6;
-  const ox = cx + Math.cos(angle) * r * 1.35;
-  const oy = cy + Math.sin(angle) * r * 0.55;
-  ctx.fillStyle = '#ffc857';
-  ctx.fillRect(ox - u, oy - u, u * 2, u * 2);
-
-  // speech bubble with "EC"
-  const bx = cx + r * 0.55;
-  const by = cy - r * 1.05;
-  ctx.fillStyle = '#ffc857';
-  ctx.fillRect(bx, by, u * 14, u * 10);
-  ctx.fillStyle = '#0b1026';
-  ctx.fillRect(bx + u * 2, by + u * 2, u * 10, u * 6);
-  ctx.fillStyle = '#ffc857';
-  ctx.font = `${u * 6}px monospace`;
-  ctx.textBaseline = 'top';
-  ctx.fillText('EC', bx + u * 3, by + u * 2.4);
-  ctx.fillRect(bx + u * 3, by + u * 10, u * 3, u * 3);
+  ctx.restore();
 }
 
 export class AmbientField {
@@ -96,14 +118,14 @@ export class AmbientField {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.width = w;
     this.height = h;
-    const target = Math.round(Math.min(70, (w * h) / 22000));
-    this.particles = Array.from({ length: Math.max(18, target) }, (_, i) => {
+    const target = Math.round(Math.min(60, (w * h) / 26000));
+    this.particles = Array.from({ length: Math.max(16, target) }, (_, i) => {
       const seed = hashString(`amb${i}`);
       return {
         x: (seed % 1000) / 1000,
         y: ((seed >> 10) % 1000) / 1000,
-        speed: 0.004 + ((seed >> 5) % 100) / 40000,
-        size: (seed % 3) + 1,
+        speed: 0.004 + ((seed >> 5) % 100) / 42000,
+        size: (seed % 4) + 1,
         tone: seed % 5,
       };
     });
@@ -128,18 +150,32 @@ export class AmbientField {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
     if (this.reduced) return;
-    const colors = ['rgba(99,197,255,', 'rgba(255,200,87,', 'rgba(92,225,166,', 'rgba(167,139,250,', 'rgba(255,255,255,'];
+    const colors = ['rgba(88,204,2,', 'rgba(28,176,246,', 'rgba(255,200,0,', 'rgba(206,130,255,', 'rgba(255,150,0,'];
     for (const p of this.particles) {
-      p.y -= p.speed * dt * 18;
+      p.y -= p.speed * dt * 16;
       if (p.y < -0.02) p.y = 1.02;
       const x = (p.x + Math.sin(this.time * 0.2 + p.size) * 0.004) * this.width;
       const y = p.y * this.height;
-      ctx.fillStyle = `${colors[p.tone]}${0.18 + (p.size % 3) * 0.1})`;
-      ctx.fillRect(x, y, p.size, p.size);
+      const radius = 2 + (p.size % 4) * 1.4;
+      ctx.fillStyle = `${colors[p.tone]}${0.12 + (p.size % 3) * 0.06})`;
+      ctx.beginPath();
+      ctx.arc(x, y, radius, 0, Math.PI * 2);
+      ctx.fill();
     }
   }
 
   setReduced(reduced) { this.reduced = Boolean(reduced); }
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  const radius = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + radius, y);
+  ctx.arcTo(x + w, y, x + w, y + h, radius);
+  ctx.arcTo(x + w, y + h, x, y + h, radius);
+  ctx.arcTo(x, y + h, x, y, radius);
+  ctx.arcTo(x, y, x + w, y, radius);
+  ctx.closePath();
 }
 
 export function drawResultsBadge(canvas, { grade = 'C', percent = 0 }) {
@@ -152,89 +188,98 @@ export function drawResultsBadge(canvas, { grade = 'C', percent = 0 }) {
   const cx = w / 2;
   const cy = h / 2;
 
-  ctx.fillStyle = '#0a1024';
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#2e3d75';
+  ctx.strokeStyle = '#e5e5e5';
   ctx.lineWidth = u;
   ctx.strokeRect(u, u, w - u * 2, h - u * 2);
 
-  // pixel trophy
-  ctx.fillStyle = '#ffc857';
+  // pixel trophy (yellow / orange)
+  ctx.fillStyle = '#ffc800';
   ctx.fillRect(cx - u * 5, cy - u * 10, u * 10, u * 6);
-  ctx.fillStyle = '#e09b25';
+  ctx.fillStyle = '#e08600';
   ctx.fillRect(cx - u * 3, cy - u * 4, u * 6, u * 2);
   ctx.fillRect(cx - u * 1, cy - u * 2, u * 2, u * 3);
-  ctx.fillStyle = '#ffc857';
+  ctx.fillStyle = '#ffc800';
   ctx.fillRect(cx - u * 4, cy + u * 1, u * 8, u * 2);
-  ctx.fillStyle = '#f4f1e0';
+  ctx.fillStyle = '#fff8f0';
   ctx.fillRect(cx - u * 6, cy - u * 12, u * 2, u * 4);
   ctx.fillRect(cx + u * 4, cy - u * 12, u * 2, u * 4);
 
-  const colors = { S: '#ffd166', A: '#5ce1a6', B: '#63c5ff', C: '#a78bfa', D: '#ff6b6b' };
-  ctx.fillStyle = colors[grade] || '#eef2ff';
-  ctx.font = `bold ${Math.round(w / 3.2)}px monospace`;
+  const colors = { S: '#e5a700', A: '#46a302', B: '#1899d6', C: '#8a4db8', D: '#ea2b2b' };
+  ctx.fillStyle = colors[grade] || '#3c3c3c';
+  ctx.font = `bold ${Math.round(w / 3.2)}px "DejaVu Sans", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(grade, cx, cy + h * 0.3);
-  ctx.fillStyle = '#7c88b0';
-  ctx.font = `${Math.round(w / 12)}px monospace`;
+  ctx.fillStyle = '#9a9a9a';
+  ctx.font = `bold ${Math.round(w / 12)}px "DejaVu Sans", sans-serif`;
   ctx.fillText(`${percent}%`, cx, h - u * 4);
 }
 
-/** Local, offline result card. No external image or font is used. */
+/** Local, offline result card. No external image is used; Quicksand when available. */
 export function drawShareCard(canvas, { result = {}, name = 'Explorer' } = {}) {
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
-  ctx.clearRect(0, 0, w, h);
-  ctx.fillStyle = '#0a1024';
+  ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#2e3d75';
-  ctx.lineWidth = 8;
-  ctx.strokeRect(16, 16, w - 32, h - 32);
+  ctx.strokeStyle = '#e5e5e5';
+  ctx.lineWidth = 16;
+  ctx.strokeRect(8, 8, w - 16, h - 16);
 
+  // Top banner
+  ctx.fillStyle = '#58cc02';
+  ctx.fillRect(8, 8, w - 16, 216);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#f2e8d0';
-  ctx.font = 'bold 64px Georgia, "DejaVu Serif", serif';
-  ctx.fillText('ENGLISH CLUB QUIZ', w / 2, 140);
-  ctx.fillStyle = '#a9b4d8';
-  ctx.font = '30px "DejaVu Sans", system-ui, sans-serif';
-  ctx.fillText(String(name || 'Explorer').slice(0, 16), w / 2, 200);
-  ctx.fillStyle = '#d23b32';
-  ctx.font = 'bold 200px Georgia, serif';
-  ctx.fillText(String(result.grade || 'C'), w / 2, 430);
-  ctx.fillStyle = '#eef2ff';
-  ctx.font = 'bold 80px "DejaVu Sans", sans-serif';
-  ctx.fillText(`${result.score ?? 0} / ${result.maxScore ?? 0}`, w / 2, 560);
-  ctx.fillStyle = '#5ce1a6';
-  ctx.font = 'bold 52px "DejaVu Sans", sans-serif';
-  ctx.fillText(`${result.percent ?? 0}% · Level ${result.level || 'A1'} · Stage ${result.stage || 1}`, w / 2, 640);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '700 64px Quicksand, "DejaVu Sans", sans-serif';
+  ctx.fillText('ENGLISH CLUB QUIZ', w / 2, 128);
+  ctx.fillStyle = '#d7ffb8';
+  ctx.font = '700 30px Quicksand, "DejaVu Sans", sans-serif';
+  ctx.fillText(String(name || 'Explorer').slice(0, 16), w / 2, 184);
 
-  let y = 720;
+  ctx.fillStyle = '#46a302';
+  ctx.font = '700 200px Quicksand, "DejaVu Sans", sans-serif';
+  ctx.fillText(String(result.grade || 'C'), w / 2, 450);
+  ctx.fillStyle = '#3c3c3c';
+  ctx.font = '700 76px Quicksand, "DejaVu Sans", sans-serif';
+  ctx.fillText(`${result.score ?? 0} / ${result.maxScore ?? 0}`, w / 2, 566);
+  ctx.fillStyle = '#1899d6';
+  ctx.font = '700 44px Quicksand, "DejaVu Sans", sans-serif';
+  ctx.fillText(`${result.percent ?? 0}% · Level ${result.level || 'A1'} · Stage ${result.stage || 1}`, w / 2, 646);
+
+  let y = 736;
   for (const [key, stat] of Object.entries(result.skills || {}).slice(0, 5)) {
     const pct = Math.max(0, Math.min(100, Number(stat.percent) || 0));
-    ctx.fillStyle = '#a9b4d8';
-    ctx.font = '28px "DejaVu Sans", sans-serif';
+    ctx.fillStyle = '#6f6f6f';
+    ctx.font = '700 28px Quicksand, "DejaVu Sans", sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(String(stat.name || key).toUpperCase(), 120, y);
-    ctx.fillStyle = '#121a38';
-    ctx.fillRect(120, y + 16, w - 240, 24);
-    ctx.fillStyle = '#6f93e8';
-    ctx.fillRect(120, y + 16, Math.round((w - 240) * pct / 100), 24);
-    ctx.fillStyle = '#eef2ff';
-    ctx.font = 'bold 26px "DejaVu Sans", sans-serif';
+    ctx.fillStyle = '#efefef';
+    roundRect(ctx, 120, y + 16, w - 240, 24, 12);
+    ctx.fill();
+    if (pct > 0) {
+      ctx.fillStyle = '#58cc02';
+      roundRect(ctx, 120, y + 16, Math.max(12, Math.round((w - 240) * pct / 100)), 24, 12);
+      ctx.fill();
+    }
+    ctx.fillStyle = '#3c3c3c';
+    ctx.font = '700 26px Quicksand, "DejaVu Sans", sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(`${pct}%`, w - 120, y);
     y += 80;
   }
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#f2e8d0';
-  ctx.font = 'bold 34px Georgia, serif';
+  ctx.fillStyle = '#46a302';
+  ctx.font = '700 34px Quicksand, "DejaVu Sans", sans-serif';
   ctx.fillText('No ads · No trackers · Works offline', w / 2, h - 190);
-  ctx.fillStyle = '#a9b4d8';
-  ctx.font = '26px "DejaVu Sans", sans-serif';
-  ctx.fillText('Developed by RONUS Eldo', w / 2, h - 130);
-  ctx.fillText('Game Develloper : Ronus Eldo', w / 2, h - 82);
+  ctx.fillStyle = '#9a9a9a';
+  ctx.font = '700 26px Quicksand, "DejaVu Sans", sans-serif';
+  ctx.fillText('Developed by Ronus Eldo', w / 2, h - 130);
+  ctx.fillStyle = '#9a9a9a';
+  ctx.font = '600 24px Quicksand, "DejaVu Sans", sans-serif';
+  ctx.fillText('English Club Quiz · A1 · A2 · B1', w / 2, h - 86);
 }

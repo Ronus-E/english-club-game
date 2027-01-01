@@ -12,17 +12,19 @@ import { dirname, join } from 'node:path';
 const OUT = join(process.cwd(), 'assets', 'icons');
 mkdirSync(OUT, { recursive: true });
 
+/* Bright theme palette: green tile, white/blue globe, yellow speech bubble. */
 const COLORS = {
-  bg: '#0b1026',
-  bgDeep: '#060a18',
-  globe: '#12224d',
-  globeEdge: '#63c5ff',
-  land: '#5ce1a6',
-  landDark: '#1f9d72',
-  amber: '#ffc857',
-  amberDeep: '#e09b25',
-  ink: '#0b1026',
-  white: '#eef2ff',
+  bg: '#58cc02',
+  bgDeep: '#46a302',
+  globe: '#ddf4ff',
+  globeEdge: '#1cb0f6',
+  land: '#58cc02',
+  landDark: '#46a302',
+  amber: '#ffc800',
+  amberDeep: '#e5a700',
+  ink: '#ffffff',
+  white: '#ffffff',
+  glyph: '#46a302',
 };
 
 function hexToRgb(hex) {
@@ -95,8 +97,8 @@ function draw() {
   // speech bubble
   rect(17, 2, 13, 9, COLORS.amber);
   rect(18, 3, 11, 7, COLORS.ink);
-  for (const [x, y] of GLYPH_E) set(20 + x, 4 + y, COLORS.amber);
-  for (const [x, y] of GLYPH_C) set(24 + x, 4 + y, COLORS.amber);
+  for (const [x, y] of GLYPH_E) set(20 + x, 4 + y, COLORS.glyph);
+  for (const [x, y] of GLYPH_C) set(24 + x, 4 + y, COLORS.glyph);
   rect(18, 11, 3, 1, COLORS.amber);
   rect(18, 12, 2, 1, COLORS.amberDeep);
 

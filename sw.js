@@ -4,7 +4,7 @@
    Bump CACHE_VERSION whenever a precached file changes.
    ============================================================ */
 
-const CACHE_VERSION = 'ec-v2.0.12';
+const CACHE_VERSION = 'ec-v2.0.17';
 const PRECACHE = [
   './',
   './index.html',
@@ -12,6 +12,8 @@ const PRECACHE = [
   './assets/icons/icon-192.png',
   './assets/icons/icon-512.png',
   './assets/icons/icon-maskable-512.png',
+  './assets/fonts/Quicksand-Regular.ttf',
+  './assets/fonts/Quicksand-Bold.ttf',
   './src/main.js',
   './src/styles/main.css',
   './src/styles/screens.css',
@@ -23,6 +25,7 @@ const PRECACHE = [
   './src/game/quiz.js',
   './src/ui/activities.js',
   './src/ui/decor.js',
+  './src/ui/effects.js',
   './src/ui/icons.js',
   './src/ui/screens.js',
   './src/content/schema.js',

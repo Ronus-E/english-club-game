@@ -12,8 +12,8 @@
     "fullscreen"
   ],
   "orientation": "any",
-  "background_color": "#060a18",
-  "theme_color": "#0b1026",
+  "background_color": "#ffffff",
+  "theme_color": "#58cc02",
   "lang": "en",
   "dir": "ltr",
   "categories": [
