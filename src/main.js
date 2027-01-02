@@ -104,8 +104,7 @@ function boot() {
     audio.setMusicProgress(Math.min(1, session.answers.length / total));
   };
   quiz.onQuit = () => {
-    ui.showScreen('menu');
-    ui.updateProfile();
+    openStageSelect(quiz.mode || stageMode);
     ui.toast('Quiz left. Your progress in this run was not saved.', { warn: true });
   };
 
