@@ -695,6 +695,122 @@ try {
     return out;
   });
 
+  await step('dark theme uses dark surfaces and readable contrast across the course', async () => {
+    await ev(() => document.getElementById('settingsBtn').click());
+    await sleep(120);
+    await ev(() => {
+      for (const [id, checked] of [['darkTheme', true], ['highContrast', false], ['largeText', false]]) {
+        const input = document.getElementById(id);
+        input.checked = checked;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      document.querySelector('#overlay-settings [data-close-overlay]').click();
+    });
+    await sleep(600);
+    const menu = await ev(() => {
+      const rgb = (selector) => getComputedStyle(document.querySelector(selector)).color;
+      const background = (selector) => getComputedStyle(document.querySelector(selector)).backgroundColor;
+      const luminance = (value) => {
+        const channels = value.match(/\d+/g).slice(0, 3).map((part) => {
+          const color = Number(part) / 255;
+          return color <= .04045 ? color / 12.92 : ((color + .055) / 1.055) ** 2.4;
+        });
+        return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+      };
+      const contrast = (foreground, backdrop) => {
+        const values = [luminance(foreground), luminance(backdrop)].sort((a, b) => b - a);
+        return (values[0] + .05) / (values[1] + .05);
+      };
+      const surface = background('.menu-card-feature');
+      const text = rgb('.menu-card-feature h3');
+      const tile = document.querySelector('.menu-tile');
+      const tileSurface = tile ? background('.menu-tile') : '';
+      return {
+        enabled: document.documentElement.classList.contains('dark-theme'),
+        featureSurface: surface,
+        featureText: text,
+        featureContrast: contrast(text, surface),
+        tileSurface,
+        tileContrast: tile ? contrast(rgb('.menu-tile'), tileSurface) : 0,
+        sideSurface: background('.side-card'),
+        weeklyGoal: document.getElementById('weeklyGoalText').textContent,
+        dailyGoal: document.getElementById('questXpGoal').textContent,
+        practiceToday: document.getElementById('questSessionState').textContent,
+      };
+    });
+    if (!menu.enabled || !menu.featureSurface.startsWith('rgb(')
+      || menu.featureSurface === 'rgb(255, 255, 255)' || menu.featureContrast < 4.5
+      || menu.tileSurface === 'rgb(255, 255, 255)' || menu.sideSurface === 'rgb(255, 255, 255)'
+      || menu.tileContrast < 4.5
+      || menu.weeklyGoal !== '1 of 7 sessions completed' || menu.dailyGoal !== '30 XP'
+      || menu.practiceToday !== 'Completed today') {
+      throw new Error(`dark menu surfaces or contrast failed: ${JSON.stringify(menu)}`);
+    }
+
+    await ev(() => document.getElementById('playBtn').click());
+    await sleep(140);
+    const stages = await ev(() => {
+      const current = document.querySelector('.stage-card.is-current');
+      const cleared = document.querySelector('.stage-card.is-cleared');
+      const background = (node) => getComputedStyle(node).backgroundColor;
+      const color = (node) => getComputedStyle(node).color;
+      const luminance = (value) => {
+        const channels = value.match(/\d+/g).slice(0, 3).map((part) => {
+          const channel = Number(part) / 255;
+          return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+        });
+        return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+      };
+      const values = current ? [luminance(color(current)), luminance(background(current))].sort((a, b) => b - a) : [0, 0];
+      return {
+        visible: document.getElementById('screen-stages').classList.contains('is-active'),
+        currentBg: current ? background(current) : '',
+        currentText: current ? color(current) : '',
+        currentContrast: current ? (values[0] + .05) / (values[1] + .05) : 0,
+        clearedBg: cleared ? background(cleared) : '',
+      };
+    });
+    if (!stages.visible || !stages.currentBg || stages.currentBg === 'rgb(255, 255, 255)'
+      || stages.currentContrast < 4.5
+      || (stages.clearedBg && stages.clearedBg === 'rgb(255, 255, 255)')) {
+      throw new Error(`dark course path failed: ${JSON.stringify(stages)}`);
+    }
+    await ev(() => document.getElementById('stageLevelBtn').click());
+    await sleep(120);
+    const selected = await ev(() => {
+      const card = document.querySelector('.level-card.is-selected');
+      const background = card ? getComputedStyle(card).backgroundColor : '';
+      const color = card ? getComputedStyle(card).color : '';
+      return {
+        visible: document.getElementById('screen-level').classList.contains('is-active'),
+        background,
+        color,
+        contrast: card
+          ? (() => {
+            const luminance = (value) => {
+              const channels = value.match(/\d+/g).slice(0, 3).map((part) => {
+                const channel = Number(part) / 255;
+                return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+              });
+              return channels[0] * .2126 + channels[1] * .7152 + channels[2] * .0722;
+            };
+            const values = [luminance(color), luminance(background)].sort((a, b) => b - a);
+            return (values[0] + .05) / (values[1] + .05);
+          })()
+          : 0,
+      };
+    });
+    if (!selected.visible || !selected.background || selected.background === 'rgb(255, 255, 255)'
+      || selected.background === stages.currentBg || selected.contrast < 4.5) {
+      throw new Error(`dark selected level failed: ${JSON.stringify(selected)}`);
+    }
+    await shot('dark-mode-level.png');
+    await ev(() => document.querySelector('#screen-level [data-back="menu"]').click());
+    await sleep(100);
+    await shot('dark-mode-menu.png');
+    return { menu, stages, selected };
+  });
+
   await step('progress dashboard and daily challenge are reachable', async () => {
     await ev(() => document.getElementById('progressBtn').click());
     await sleep(150);

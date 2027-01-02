@@ -4,7 +4,7 @@
    Bump CACHE_VERSION whenever a precached file changes.
    ============================================================ */
 
-const CACHE_VERSION = 'ec-v2.0.17';
+const CACHE_VERSION = 'ec-v2.0.20';
 const PRECACHE = [
   './',
   './index.html',
@@ -49,7 +49,8 @@ self.addEventListener('install', (event) => {
         console.warn('[sw] could not precache', url, error?.message || error);
       }
     }));
-    await self.skipWaiting();
+    // On updates, wait for the user to choose “Update quiz” before replacing
+    // the running app. First installs still activate normally.
   })());
 });
 

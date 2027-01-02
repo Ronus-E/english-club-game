@@ -8,7 +8,7 @@ import { allTags, QUIZ_STAGES, stageQuestionCount } from '../content/index.js';
 import { achievementProgress } from '../core/achievements.js';
 import { levelFromXp } from '../core/storage.js';
 import { drawResultsBadge } from './decor.js';
-import { escapeHtml } from '../core/util.js';
+import { escapeHtml, todayIso } from '../core/util.js';
 import { h } from './activities.js';
 import { iconSvg } from './icons.js';
 
@@ -28,6 +28,8 @@ export class UI {
       'aboutBtn', 'installBtn', 'installHint', 'progressBtn', 'progressHint',
       'profileName', 'profileStats', 'profileAvatar', 'storageBadge',
       'streakCount', 'dailyXpText', 'dailyXpBar', 'heartsCount', 'refillHeartsBtn',
+      'courseTitle', 'courseBadge', 'questXpBar', 'questXpGoal',
+      'weeklyGoalText', 'weeklyGoalBar', 'questSessionIcon', 'questSessionState',
       'levelGrid', 'levelContinueBtn', 'placementBtn', 'playerNameInput',
       'stageGrid', 'stagesTitle', 'stagesLead', 'stageLevelBtn', 'modeExamBtn', 'modeLessonBtn', 'modeHint',
       'quizQuitBtn', 'quizOpenBtn', 'quizKicker', 'quizTitle', 'quizStatus', 'quizPips',
@@ -43,7 +45,7 @@ export class UI {
       'levelProgressBar', 'bestScore', 'achievementGrid',
       'resetProgressBtn',
       'musicVolume', 'musicVolumeOut', 'sfxVolume', 'sfxVolumeOut', 'musicToggle',
-      'reducedGraphics', 'reduceMotion', 'highContrast', 'largeText',
+      'reducedGraphics', 'reduceMotion', 'highContrast', 'largeText', 'darkTheme',
       'weeklyGoal', 'weeklyGoalOut', 'dailyGoalXp', 'dailyGoalXpOut', 'exportBtn', 'importBtn', 'importFile',
       'updateBanner', 'updateBtn',
       'confirmTitle', 'confirmText', 'confirmYes', 'confirmNo',
@@ -58,18 +60,52 @@ export class UI {
     this.overlays = new Map(OVERLAY_IDS.map((id) => [id, document.getElementById(`overlay-${id}`)]));
     this.toastTimer = 0;
     this.currentScreen = 'splash';
+    this.overlayOpener = null;
     this._hudPrev = { streak: null, xp: null, hearts: null };
     this.el['overlayRoot'].hidden = true;
+
+    // Keep keyboard navigation inside the active modal dialog.
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Tab') return;
+      const dialog = [...this.overlays.values()]
+        .reverse()
+        .find((overlay) => !overlay.hidden)?.querySelector('[role="dialog"], [role="alertdialog"]');
+      if (!dialog) return;
+      const focusable = [...dialog.querySelectorAll(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      )].filter((node) => !node.hidden && node.getClientRects().length > 0);
+      if (!focusable.length) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (document.activeElement === last || !dialog.contains(document.activeElement))) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
   }
 
   /* ------------------------------------------------------------- screens */
   showScreen(id) {
     for (const [key, node] of this.screens) {
       if (!node) continue;
-      node.classList.toggle('is-active', key === id);
+      const active = key === id;
+      node.classList.toggle('is-active', active);
+      node.setAttribute('aria-hidden', String(!active));
+      node.inert = !active;
     }
     this.currentScreen = id;
     const active = this.screens.get(id);
+    if (active) {
+      if (!active.hasAttribute('tabindex')) active.setAttribute('tabindex', '-1');
+      active.focus({ preventScroll: true });
+    }
     active?.scrollTo?.(0, 0);
     active?.querySelector('.page')?.scrollTo?.(0, 0);
   }
@@ -78,6 +114,7 @@ export class UI {
   openOverlay(id) {
     const node = this.overlays.get(id);
     if (!node) return;
+    if (!this.anyOverlayOpen()) this.overlayOpener = document.activeElement;
     node.hidden = false;
     this.el['overlayRoot'].hidden = false;
     const focusable = node.querySelector('button, input, select, [tabindex]');
@@ -89,11 +126,23 @@ export class UI {
     if (!node) return;
     node.hidden = true;
     this.syncOverlayRoot();
+    this.restoreOverlayFocus();
   }
 
   closeAllOverlays() {
+    const hadOpenOverlay = this.anyOverlayOpen();
     for (const node of this.overlays.values()) node.hidden = true;
     this.syncOverlayRoot();
+    if (hadOpenOverlay) this.restoreOverlayFocus();
+  }
+
+  restoreOverlayFocus() {
+    if (this.anyOverlayOpen()) return;
+    const opener = this.overlayOpener;
+    this.overlayOpener = null;
+    if (opener?.isConnected && opener.getClientRects().length > 0 && !opener.disabled) {
+      opener.focus({ preventScroll: true });
+    }
   }
 
   syncOverlayRoot() {
@@ -117,6 +166,9 @@ export class UI {
     const p = this.store.get();
     const info = levelFromXp(p.xp);
     const best = Math.max(0, ...Object.values(p.best));
+    const levelInfo = LEVEL_INFO[p.level] || LEVEL_INFO.A1;
+    if (this.el.courseTitle) this.el.courseTitle.textContent = `${p.level} · ${levelInfo.short}`;
+    if (this.el.courseBadge) this.el.courseBadge.textContent = p.level;
     if (this.el.profileName) this.el.profileName.textContent = p.name;
     if (this.el.profileStats) {
       this.el.profileStats.textContent = `Lv ${info.level} · XP ${p.xp} · Best ${best}%`;
@@ -168,7 +220,36 @@ export class UI {
     if (this.el.dailyXpBar) {
       this.el.dailyXpBar.style.width = `${Math.round(daily.ratio * 100)}%`;
       const track = this.el.dailyXpBar.parentElement;
-      if (track) { track.setAttribute('aria-valuenow', String(daily.earned)); track.setAttribute('aria-valuemax', String(daily.goal)); }
+      if (track) {
+        track.setAttribute('aria-valuenow', String(Math.min(daily.goal, daily.earned)));
+        track.setAttribute('aria-valuemax', String(daily.goal));
+      }
+    }
+    if (this.el.questXpBar) {
+      this.el.questXpBar.style.width = `${Math.round(daily.ratio * 100)}%`;
+    }
+    if (this.el.questXpGoal) this.el.questXpGoal.textContent = `${daily.goal} XP`;
+    const weeklyGoal = this.store.weeklyGoal();
+    const weeklyDone = this.store.weeklyCount();
+    const weeklyRatio = Math.min(1, weeklyDone / weeklyGoal);
+    if (this.el.weeklyGoalText) {
+      this.el.weeklyGoalText.textContent = `${Math.min(weeklyDone, weeklyGoal)} of ${weeklyGoal} sessions completed`;
+    }
+    if (this.el.weeklyGoalBar) {
+      this.el.weeklyGoalBar.style.width = `${Math.round(weeklyRatio * 100)}%`;
+      const track = this.el.weeklyGoalBar.parentElement;
+      if (track) {
+        track.setAttribute('aria-valuenow', String(Math.min(weeklyDone, weeklyGoal)));
+        track.setAttribute('aria-valuemax', String(weeklyGoal));
+      }
+    }
+    const practicedToday = this.store.get().lastSession?.date === todayIso();
+    if (this.el.questSessionState) {
+      this.el.questSessionState.textContent = practicedToday ? 'Completed today' : 'Complete one lesson today';
+    }
+    if (this.el.questSessionIcon) {
+      this.el.questSessionIcon.textContent = practicedToday ? '✓' : '○';
+      this.el.questSessionIcon.classList.toggle('is-done', practicedToday);
     }
     if (this.el.heartsCount) this.el.heartsCount.textContent = String(hearts.left);
     if (this.el.refillHeartsBtn) {
@@ -406,6 +487,14 @@ export class UI {
   }
 
   /* ------------------------------------------------------------- progress */
+  formatHistoryDate(value) {
+    const date = new Date(`${value}T12:00:00Z`);
+    if (!Number.isFinite(date.getTime())) return value;
+    return new Intl.DateTimeFormat('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
+    }).format(date);
+  }
+
   renderProgress() {
     const host = this.el.progressContent;
     if (!host) return;
@@ -419,7 +508,11 @@ export class UI {
       h('div', { class: 'panel progress-card' },
         h('p', { class: 'kicker', text: 'Daily streak & XP goal' }),
         h('h3', { text: `${streak.current} day${streak.current === 1 ? '' : 's'} · ${daily.earned} / ${daily.goal} XP` }),
-        h('div', { class: 'progress-track' }, h('i', { style: `width:${Math.round(daily.ratio * 100)}%` })),
+        h('div', {
+          class: 'progress-track', role: 'progressbar', 'aria-label': 'Daily XP goal',
+          'aria-valuemin': '0', 'aria-valuemax': String(daily.goal),
+          'aria-valuenow': String(Math.min(daily.goal, daily.earned)),
+        }, h('i', { style: `width:${Math.round(daily.ratio * 100)}%` })),
         h('p', { class: 'muted', text: daily.met
           ? `Daily goal reached. Best streak: ${streak.best} day${streak.best === 1 ? '' : 's'}.`
           : `${daily.goal - daily.earned} XP to today's goal · best streak: ${streak.best} day${streak.best === 1 ? '' : 's'}.` }),
@@ -427,7 +520,11 @@ export class UI {
       h('div', { class: 'panel progress-card' },
         h('p', { class: 'kicker', text: 'This week' }),
         h('h3', { text: `${done} of ${goal} quizzes` }),
-        h('div', { class: 'progress-track' }, h('i', { style: `width:${ratio}%` })),
+        h('div', {
+          class: 'progress-track', role: 'progressbar', 'aria-label': 'Weekly quiz goal',
+          'aria-valuemin': '0', 'aria-valuemax': String(goal),
+          'aria-valuenow': String(Math.min(goal, done)),
+        }, h('i', { style: `width:${ratio}%` })),
         h('p', { class: 'muted', text: done >= goal ? 'Weekly goal reached. Well done.' : `${goal - done} more quiz${goal - done === 1 ? '' : 'zes'} to reach your goal.` }),
       ),
       h('div', { class: 'panel progress-card' },
@@ -452,7 +549,12 @@ export class UI {
           const name = SKILL_INFO[key]?.name || key;
           return h('div', { class: 'progress-skill' },
             h('span', { class: 'progress-skill-name', text: name }),
-            h('span', { class: 'progress-skill-track' }, h('i', { style: `width:${percent ?? 0}%` })),
+            h('span', {
+              class: 'progress-skill-track', role: 'progressbar',
+              'aria-hidden': percent === null ? 'true' : null,
+              'aria-label': `${name} accuracy`, 'aria-valuemin': '0', 'aria-valuemax': '100',
+              'aria-valuenow': String(percent ?? 0),
+            }, h('i', { style: `width:${percent ?? 0}%` })),
             h('span', { class: 'progress-skill-val', text: percent === null ? '—' : `${percent}%` }),
           );
         }),
@@ -461,7 +563,7 @@ export class UI {
         h('p', { class: 'kicker', text: 'Recent quizzes' }),
         ...(p.history.length
           ? p.history.slice(-5).reverse().map((entry) => h('div', { class: 'progress-history' },
-            h('span', { text: `${entry.date} · ${entry.level}${entry.stage ? ` · Stage ${entry.stage}` : ''}` }),
+            h('span', { text: `${this.formatHistoryDate(entry.date)} · ${entry.level}${entry.stage ? ` · Stage ${entry.stage}` : ''}` }),
             h('strong', { text: `${entry.percent}%` }),
           ))
           : [h('p', { class: 'muted', text: 'No quiz recorded yet.' })]),
@@ -475,7 +577,7 @@ export class UI {
     const map = {
       musicVolume: 'music', sfxVolume: 'sfx', musicToggle: 'musicOn',
       reducedGraphics: 'reducedGraphics', reduceMotion: 'reduceMotion',
-      highContrast: 'highContrast', largeText: 'largeText', weeklyGoal: 'weeklyGoal',
+      highContrast: 'highContrast', largeText: 'largeText', darkTheme: 'darkTheme', weeklyGoal: 'weeklyGoal',
       dailyGoalXp: 'dailyGoalXp',
     };
     for (const [id, key] of Object.entries(map)) {
@@ -492,7 +594,7 @@ export class UI {
       musicVolume: ['music', Number], sfxVolume: ['sfx', Number],
       musicToggle: ['musicOn', Boolean], reducedGraphics: ['reducedGraphics', Boolean],
       reduceMotion: ['reduceMotion', Boolean], highContrast: ['highContrast', Boolean],
-      largeText: ['largeText', Boolean], weeklyGoal: ['weeklyGoal', Number],
+      largeText: ['largeText', Boolean], darkTheme: ['darkTheme', Boolean], weeklyGoal: ['weeklyGoal', Number],
       dailyGoalXp: ['dailyGoalXp', Number],
     };
     for (const [id, [key, cast]] of Object.entries(map)) {
@@ -504,7 +606,11 @@ export class UI {
         this.syncSettingLabels();
         onChange?.(key, value, this.store.getSettings());
       };
-      const events = input.tagName === 'SELECT' ? ['change'] : ['input'];
+      const events = input.tagName === 'SELECT'
+        ? ['change']
+        : input.type === 'checkbox'
+          ? ['input', 'change']
+          : ['input'];
       for (const eventName of events) input.addEventListener(eventName, handler);
     }
     this.syncSettingLabels();
@@ -523,6 +629,10 @@ export class UI {
     document.documentElement.classList.toggle('reduce-motion', Boolean(s.reduceMotion));
     document.documentElement.classList.toggle('high-contrast', Boolean(s.highContrast));
     document.documentElement.classList.toggle('large-text', Boolean(s.largeText));
+    document.documentElement.classList.toggle('dark-theme', Boolean(s.darkTheme));
+    document.documentElement.style.colorScheme = s.darkTheme ? 'dark' : 'light';
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.content = s.darkTheme ? '#121820' : '#58cc02';
   }
 
   /* --------------------------------------------------------------- toasts */
@@ -571,7 +681,12 @@ export class UI {
         const na = !stat.total;
         report.append(h('div', { class: `skill-row${na ? ' is-na' : ''}` },
           h('span', { class: 'skill-name', text: stat.name || key }),
-          h('span', { class: 'skill-track' }, h('i', { style: `width:${na ? 0 : stat.percent}%` })),
+          h('span', {
+            class: 'skill-track', role: 'progressbar',
+            'aria-hidden': na ? 'true' : null,
+            'aria-label': `${stat.name || key} accuracy`, 'aria-valuemin': '0', 'aria-valuemax': '100',
+            'aria-valuenow': String(na ? 0 : stat.percent),
+          }, h('i', { style: `width:${na ? 0 : stat.percent}%` })),
           h('span', { class: 'skill-val', text: na ? '—' : `${stat.percent}%` }),
         ));
       }

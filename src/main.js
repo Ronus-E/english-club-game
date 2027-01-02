@@ -530,7 +530,7 @@ function boot() {
       applyGraphicsSettings(settings);
       if (key === 'musicOn' && value) audio.startMusic();
       if (key === 'musicOn' && !value) audio.stopMusic();
-      if (key === 'dailyGoalXp') { ui.updateProfile(); ui.renderProgress(); }
+      if (key === 'dailyGoalXp' || key === 'weeklyGoal') { ui.updateProfile(); ui.renderProgress(); }
       if (key === 'music' || key === 'sfx') audio.play('select');
     },
   });

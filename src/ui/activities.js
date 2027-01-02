@@ -143,7 +143,8 @@ export class ActivityRunner {
         item.passage.text,
       ));
     }
-    if (item.prompt) this.els.body.append(h('p', { class: 'question-text', text: item.prompt }));
+    const promptId = `activity-prompt-${this.index + 1}`;
+    if (item.prompt) this.els.body.append(h('p', { class: 'question-text', id: promptId, text: item.prompt }));
 
     switch (item.type) {
       case 'choice': this.renderChoice(item); break;
@@ -152,6 +153,13 @@ export class ActivityRunner {
       case 'short': this.renderShort(item); break;
       default: this.renderFallback(item); break;
     }
+    const firstControl = this.els.body.querySelector('button:not([disabled]), input:not([disabled])');
+    if (item.prompt) {
+      this.els.body.querySelectorAll('button, input').forEach((control) => {
+        control.setAttribute('aria-describedby', promptId);
+      });
+    }
+    firstControl?.focus({ preventScroll: true });
   }
 
   /* --------------------------------------------------------------- choice */
@@ -192,11 +200,11 @@ export class ActivityRunner {
     this.matchState = { selected: null, matched: new Set(), pairings: [], mistakes: 0 };
     this.matchHint = null;
 
-    const wordCol = h('div', { style: 'display:grid;gap:8px' });
-    const picCol = h('div', { style: 'display:grid;gap:8px' });
+    const wordCol = h('div', { role: 'group', 'aria-label': 'Words to match', style: 'display:grid;gap:8px' });
+    const picCol = h('div', { role: 'group', 'aria-label': 'Pictures to match', style: 'display:grid;gap:8px' });
 
     for (const word of words) {
-      const cell = h('button', { class: 'match-cell', type: 'button', dataset: { term: word } },
+      const cell = h('button', { class: 'match-cell', type: 'button', dataset: { term: word }, 'aria-pressed': 'false' },
         h('span', { text: word }));
       cell.addEventListener('click', () => this.selectWord(word, cell));
       wordCol.append(cell);
@@ -204,7 +212,8 @@ export class ActivityRunner {
     for (const icon of pictures) {
       const symbol = h('span', { class: 'match-icon', 'aria-hidden': 'true' });
       symbol.innerHTML = iconSvg(icon);
-      const cell = h('button', { class: 'match-cell', type: 'button', dataset: { icon }, 'aria-label': `Picture option ${icon}` }, symbol);
+      const term = item.pairs.find((pair) => pair.icon === icon)?.term || 'item';
+      const cell = h('button', { class: 'match-cell', type: 'button', dataset: { icon }, 'aria-label': `Picture of ${term}`, 'aria-pressed': 'false' }, symbol);
       cell.addEventListener('click', () => this.selectPicture(icon, cell));
       picCol.append(cell);
     }
@@ -218,7 +227,11 @@ export class ActivityRunner {
   selectWord(word, cell) {
     if (this.answered || this.matchState.matched.has(word)) return;
     this.matchState.selected = { word, cell };
-    this.matchWordCells.forEach((c) => c.classList.toggle('is-selected', c === cell));
+    this.matchWordCells.forEach((c) => {
+      const selected = c === cell;
+      c.classList.toggle('is-selected', selected);
+      c.setAttribute('aria-pressed', String(selected));
+    });
     this.audio.play('select');
     this.refreshMatchFoot();
   }
@@ -228,7 +241,7 @@ export class ActivityRunner {
     const selected = this.matchState.selected;
     if (!selected) {
       if (!this.matchHint) {
-        this.matchHint = h('p', { class: 'micro muted', text: 'Choose a word first, then its picture.' });
+        this.matchHint = h('p', { class: 'micro muted', role: 'status', 'aria-live': 'polite', text: 'Choose a word first, then its picture.' });
         this.els.body.append(this.matchHint);
       }
       this.matchHint.hidden = false;
@@ -246,8 +259,10 @@ export class ActivityRunner {
       selected.cell.classList.remove('is-selected');
       selected.cell.classList.add('is-done');
       selected.cell.disabled = true;
+      selected.cell.setAttribute('aria-pressed', 'true');
       cell.classList.add('is-done');
       cell.disabled = true;
+      cell.setAttribute('aria-pressed', 'true');
       this.matchState.selected = null;
       this.audio.play('select');
       if (this.matchState.matched.size === this.item.pairs.length) {
@@ -266,8 +281,10 @@ export class ActivityRunner {
       selected.cell.classList.remove('is-selected');
       selected.cell.classList.add('is-done');
       selected.cell.disabled = true;
+      selected.cell.setAttribute('aria-pressed', 'true');
       cell.classList.add('is-done');
       cell.disabled = true;
+      cell.setAttribute('aria-pressed', 'true');
       this.matchState.selected = null;
       this.audio.play('correct');
       if (this.matchState.matched.size === this.item.pairs.length) {
@@ -284,6 +301,12 @@ export class ActivityRunner {
       this.audio.play('wrong');
       cell.classList.add('is-wrong');
       this.later(() => cell.classList.remove('is-wrong'), 420);
+      if (!this.matchHint) {
+        this.matchHint = h('p', { class: 'micro muted', role: 'status', 'aria-live': 'polite' });
+        this.els.body.append(this.matchHint);
+      }
+      this.matchHint.textContent = 'That picture does not match. Try another.';
+      this.matchHint.hidden = false;
     }
   }
 
@@ -316,20 +339,27 @@ export class ActivityRunner {
       this.answerLine.append(h('button', {
         class: 'word-chip', type: 'button', onclick: () => {
           if (this.answered) return;
+          const removedWord = this.orderPicked[i];
           this.orderPicked.splice(i, 1);
           this.drawOrderLines();
+          const replacement = [...this.bankLine.querySelectorAll('.word-chip')]
+            .find((chip) => chip.dataset.word === removedWord && !chip.disabled);
+          replacement?.focus({ preventScroll: true });
           this.audio.play('click');
         },
+        dataset: { selectedIndex: String(i) },
       }, word));
     });
     this.bankLine.replaceChildren();
     this.orderBank.forEach((word) => {
       const chip = h('button', {
-        class: 'word-chip', type: 'button', disabled: this.answered || this.pickCount(word) >= this.count(word),
+        class: 'word-chip', type: 'button', dataset: { word },
+        disabled: this.answered || this.pickCount(word) >= this.count(word),
         onclick: () => {
           if (this.answered) return;
           this.orderPicked.push(word);
           this.drawOrderLines();
+          this.answerLine.lastElementChild?.focus({ preventScroll: true });
           this.audio.play('click');
         },
       }, word);
@@ -408,12 +438,12 @@ export class ActivityRunner {
     this.lastAnswer = { item, correct, response };
     this.answers.push(this.lastAnswer);
     if (silent) {
-      this.els.body.append(h('div', { class: 'feedback is-neutral' },
+      this.els.body.append(h('div', { class: 'feedback is-neutral', role: 'status', 'aria-live': 'polite' },
         h('strong', { text: 'Answer recorded' }),
         h('p', { class: 'micro muted', text: 'Corrections appear in the final dashboard.' }),
       ));
     } else {
-      this.els.body.append(h('div', { class: `feedback ${good ? 'is-good' : correct === false ? 'is-bad' : ''}` },
+      this.els.body.append(h('div', { class: `feedback ${good ? 'is-good' : correct === false ? 'is-bad' : ''}`, role: 'status', 'aria-live': 'polite' },
         h('strong', { text: extra.participation ? 'Recorded' : good ? 'Correct' : 'Not quite' }),
         extra.prefix ? h('p', { text: extra.prefix }) : null,
         extra.expected ? h('p', { class: 'why', text: `Model answer: ${extra.expected}` }) : null,
@@ -434,10 +464,12 @@ export class ActivityRunner {
     this.outOfHearts = outOfHearts;
     const isLast = this.index >= this.config.items.length - 1;
     this.els.foot.replaceChildren();
-    this.els.foot.append(h('button', {
+    const continueButton = h('button', {
       class: 'btn btn-primary', type: 'button',
       onclick: () => this.advance(),
-    }, outOfHearts ? 'Out of hearts — see results' : isLast ? (this.config.finishLabel || 'See results') : 'Continue ▸'));
+    }, outOfHearts ? 'Out of hearts — see results' : isLast ? (this.config.finishLabel || 'See results') : 'Continue ▸');
+    this.els.foot.append(continueButton);
+    continueButton.focus({ preventScroll: true });
     this.lastWasGood = good;
     this.primaryBtn = null;
   }

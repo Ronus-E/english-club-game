@@ -15,6 +15,7 @@ export const DEFAULT_SETTINGS = {
   reduceMotion: false,
   highContrast: false,
   largeText: false,
+  darkTheme: false,
   weeklyGoal: 3,
   dailyGoalXp: 30,
 };
@@ -64,7 +65,7 @@ export function sanitizeSettings(raw, base = DEFAULT_SETTINGS) {
     const value = Number(raw[key]);
     if (Number.isFinite(value)) out[key] = Math.min(100, Math.max(0, Math.round(value)));
   }
-  for (const key of ['musicOn', 'reducedGraphics', 'reduceMotion', 'highContrast', 'largeText']) {
+  for (const key of ['musicOn', 'reducedGraphics', 'reduceMotion', 'highContrast', 'largeText', 'darkTheme']) {
     if (key in raw) out[key] = Boolean(raw[key]);
   }
   if ('weeklyGoal' in raw) {

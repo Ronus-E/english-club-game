@@ -76,7 +76,7 @@ In **Exam** mode, answers stay neutral: no green tick, no red cross, no explanat
 - **Progress:** XP, club levels, best scores per CEFR level, skill totals, 10 achievements, a mistake book, session history, a configurable weekly goal, daily streak, daily XP goal and hearts, saved in `localStorage` (key `ec.profile.v3`).
 - **Mistake review:** replay up to ten failed items; a mistake is cleared only when that item is answered correctly.
 - **Data portability:** export and import the whole local profile as JSON, with an app marker, size limit and sanitised values.
-- **Accessibility:** reduced graphics, reduced motion, high contrast, large text, large targets, keyboard navigation and screen-reader labels.
+- **Accessibility:** optional dark theme, reduced graphics, reduced motion, high contrast, large text, large targets, keyboard navigation and screen-reader labels.
 - **Language:** the interface is 100 % English. There are no French hints and no forced touch-control setting. The document is locked with `lang="en"`, `translate="no"`, `dir="ltr"`, `<meta name="google" content="notranslate">` and `Content-Language: en`, so browser and phone translators are asked not to translate the game.
 
 ### Scoring

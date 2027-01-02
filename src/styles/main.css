@@ -61,6 +61,17 @@
   --line: #e5e5e5;
   --line-soft: #efefef;
   --line-strong: #d0d0d0;
+  --surface-hover: #f8fdff;
+  --surface-selected-blue: #f2fbff;
+  --surface-selected-purple: #fbf4ff;
+  --surface-cleared: #fffdf2;
+  --surface-note: var(--blue-soft);
+  --border-note: #bfeaff;
+  --surface-placement: #f4fbff;
+  --border-placement: #a6e1fb;
+  --border-danger: #ffc4c4;
+  --border-hearts: #ffc9c9;
+  --surface-toast: #3c3c3c;
 
   /* Text */
   --text: #3c3c3c;
@@ -429,7 +440,7 @@ code {
   transition: border-color .15s var(--ease), background .15s var(--ease);
 }
 .field input:focus, .field select:focus, .field-inline select:focus {
-  outline: none; border-color: var(--blue); background: #ffffff;
+  outline: none; border-color: var(--blue); background: var(--surface);
 }
 .field-inline {
   display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
@@ -488,6 +499,90 @@ code {
 .high-contrast .panel { border-width: 3px; box-shadow: none; }
 .high-contrast .btn { border-width: 3px; }
 .high-contrast .muted { color: #333333; }
+
+/* Optional dark palette. Accent colours stay bright so correct/wrong feedback
+   remains easy to distinguish from the darker neutral surfaces. */
+.dark-theme {
+  color-scheme: dark;
+  --green: #238348;
+  --green-deep: #8bd19f;
+  --green-dark: #175331;
+  --green-soft: #294837;
+  --green-tint: #182d22;
+  --green-ink: #a5e3b8;
+  --blue: #45a9d8;
+  --blue-deep: #78c8e9;
+  --blue-soft: #1d3442;
+  --blue-ink: #a5dcf2;
+  --red: #e85c66;
+  --red-deep: #bd3f4b;
+  --red-soft: #40272c;
+  --red-tint: #2d2025;
+  --red-ink: #ffadb4;
+  --yellow: #d8aa3b;
+  --yellow-deep: #a77b22;
+  --yellow-soft: #39311e;
+  --yellow-ink: #f0d17d;
+  --orange: #e68a38;
+  --orange-deep: #f0ad6b;
+  --orange-soft: #39291e;
+  --purple: #b18ad8;
+  --purple-deep: #ba96e4;
+  --purple-soft: #30283b;
+  --purple-ink: #d0b4ec;
+  --bg: #111820;
+  --bg-soft: #171f28;
+  --surface: #1c2631;
+  --surface-2: #242f3b;
+  --line: #344250;
+  --line-soft: #2a3540;
+  --line-strong: #4a5a69;
+  --surface-hover: var(--surface-2);
+  --surface-selected-blue: var(--blue-soft);
+  --surface-selected-purple: var(--purple-soft);
+  --surface-cleared: var(--yellow-soft);
+  --surface-note: #182b38;
+  --border-note: #31516a;
+  --surface-placement: #202d38;
+  --border-placement: #31516a;
+  --border-danger: #713c43;
+  --border-hearts: #713c43;
+  --surface-toast: var(--surface-2);
+  --text: #edf2f6;
+  --text-dim: #c0ccd6;
+  --text-mute: #96a5b3;
+  --shadow-soft: 0 12px 32px rgba(0, 0, 0, .24);
+  --shadow-pop: 0 24px 64px rgba(0, 0, 0, .42);
+}
+.dark-theme.high-contrast {
+  --bg: #080b0f;
+  --bg-soft: #10151a;
+  --surface: #141a20;
+  --surface-2: #1c242c;
+  --line: #d3dde6;
+  --line-soft: #aab7c2;
+  --line-strong: #f1f5f8;
+  --text: #ffffff;
+  --text-dim: #f1f5f8;
+  --text-mute: #d3dde6;
+}
+.dark-theme .app {
+  background:
+    radial-gradient(900px 520px at 10% -12%, rgba(35, 131, 72, .08), transparent 62%),
+    radial-gradient(820px 480px at 96% -6%, rgba(69, 169, 216, .08), transparent 62%),
+    linear-gradient(180deg, #111820 0%, #151d26 100%);
+}
+.dark-theme .btn:not(.btn-primary):not(.btn-ghost) {
+  --btn-bg: var(--surface);
+  --btn-edge: var(--line-strong);
+  border-color: var(--line-strong);
+}
+.dark-theme .btn-secondary:hover,
+.dark-theme .btn-ghost:hover { background: var(--surface-2); }
+.dark-theme .btn-primary { --btn-edge: var(--green-dark); }
+.dark-theme .btn-danger { --btn-edge: var(--border-danger); border-color: var(--border-danger); }
+.dark-theme .btn-danger:hover { background: var(--red-tint); }
+.dark-theme.high-contrast .muted { color: #d3dde6; }
 
 .reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
   animation-duration: .001ms !important;

@@ -18,12 +18,14 @@ export function drawLogo(canvas, time = 0) {
   ctx.translate(cx, cy);
   ctx.scale(u, u);
 
+  const dark = document.documentElement.classList.contains('dark-theme');
+
   // Soft badge backdrop
-  ctx.fillStyle = '#f1ffe4';
+  ctx.fillStyle = dark ? '#1b3018' : '#f1ffe4';
   ctx.beginPath();
   ctx.arc(0, 2, 56, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = '#d7ffb8';
+  ctx.strokeStyle = dark ? '#426a33' : '#d7ffb8';
   ctx.lineWidth = 4;
   ctx.stroke();
 
@@ -188,9 +190,10 @@ export function drawResultsBadge(canvas, { grade = 'C', percent = 0 }) {
   const cx = w / 2;
   const cy = h / 2;
 
-  ctx.fillStyle = '#ffffff';
+  const dark = document.documentElement.classList.contains('dark-theme');
+  ctx.fillStyle = dark ? '#202a35' : '#ffffff';
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#e5e5e5';
+  ctx.strokeStyle = dark ? '#53616f' : '#e5e5e5';
   ctx.lineWidth = u;
   ctx.strokeRect(u, u, w - u * 2, h - u * 2);
 
@@ -206,13 +209,15 @@ export function drawResultsBadge(canvas, { grade = 'C', percent = 0 }) {
   ctx.fillRect(cx - u * 6, cy - u * 12, u * 2, u * 4);
   ctx.fillRect(cx + u * 4, cy - u * 12, u * 2, u * 4);
 
-  const colors = { S: '#e5a700', A: '#46a302', B: '#1899d6', C: '#8a4db8', D: '#ea2b2b' };
+  const colors = dark
+    ? { S: '#ffdb69', A: '#a6ef7f', B: '#8bdcff', C: '#dfaaff', D: '#ff9299' }
+    : { S: '#e5a700', A: '#46a302', B: '#1899d6', C: '#8a4db8', D: '#ea2b2b' };
   ctx.fillStyle = colors[grade] || '#3c3c3c';
   ctx.font = `bold ${Math.round(w / 3.2)}px "DejaVu Sans", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(grade, cx, cy + h * 0.3);
-  ctx.fillStyle = '#9a9a9a';
+  ctx.fillStyle = dark ? '#c0cbd5' : '#9a9a9a';
   ctx.font = `bold ${Math.round(w / 12)}px "DejaVu Sans", sans-serif`;
   ctx.fillText(`${percent}%`, cx, h - u * 4);
 }
@@ -222,9 +227,10 @@ export function drawShareCard(canvas, { result = {}, name = 'Explorer' } = {}) {
   const ctx = canvas.getContext('2d');
   const w = canvas.width;
   const h = canvas.height;
-  ctx.fillStyle = '#ffffff';
+  const dark = document.documentElement.classList.contains('dark-theme');
+  ctx.fillStyle = dark ? '#121820' : '#ffffff';
   ctx.fillRect(0, 0, w, h);
-  ctx.strokeStyle = '#e5e5e5';
+  ctx.strokeStyle = dark ? '#53616f' : '#e5e5e5';
   ctx.lineWidth = 16;
   ctx.strokeRect(8, 8, w - 16, h - 16);
 
@@ -240,24 +246,24 @@ export function drawShareCard(canvas, { result = {}, name = 'Explorer' } = {}) {
   ctx.font = '700 30px Quicksand, "DejaVu Sans", sans-serif';
   ctx.fillText(String(name || 'Explorer').slice(0, 16), w / 2, 184);
 
-  ctx.fillStyle = '#46a302';
+  ctx.fillStyle = dark ? '#a6ef7f' : '#46a302';
   ctx.font = '700 200px Quicksand, "DejaVu Sans", sans-serif';
   ctx.fillText(String(result.grade || 'C'), w / 2, 450);
-  ctx.fillStyle = '#3c3c3c';
+  ctx.fillStyle = dark ? '#f1f5f8' : '#3c3c3c';
   ctx.font = '700 76px Quicksand, "DejaVu Sans", sans-serif';
   ctx.fillText(`${result.score ?? 0} / ${result.maxScore ?? 0}`, w / 2, 566);
-  ctx.fillStyle = '#1899d6';
+  ctx.fillStyle = dark ? '#8bdcff' : '#1899d6';
   ctx.font = '700 44px Quicksand, "DejaVu Sans", sans-serif';
   ctx.fillText(`${result.percent ?? 0}% · Level ${result.level || 'A1'} · Stage ${result.stage || 1}`, w / 2, 646);
 
   let y = 736;
   for (const [key, stat] of Object.entries(result.skills || {}).slice(0, 5)) {
     const pct = Math.max(0, Math.min(100, Number(stat.percent) || 0));
-    ctx.fillStyle = '#6f6f6f';
+    ctx.fillStyle = dark ? '#c0cbd5' : '#6f6f6f';
     ctx.font = '700 28px Quicksand, "DejaVu Sans", sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText(String(stat.name || key).toUpperCase(), 120, y);
-    ctx.fillStyle = '#efefef';
+    ctx.fillStyle = dark ? '#303c48' : '#efefef';
     roundRect(ctx, 120, y + 16, w - 240, 24, 12);
     ctx.fill();
     if (pct > 0) {
@@ -265,7 +271,7 @@ export function drawShareCard(canvas, { result = {}, name = 'Explorer' } = {}) {
       roundRect(ctx, 120, y + 16, Math.max(12, Math.round((w - 240) * pct / 100)), 24, 12);
       ctx.fill();
     }
-    ctx.fillStyle = '#3c3c3c';
+    ctx.fillStyle = dark ? '#f1f5f8' : '#3c3c3c';
     ctx.font = '700 26px Quicksand, "DejaVu Sans", sans-serif';
     ctx.textAlign = 'right';
     ctx.fillText(`${pct}%`, w - 120, y);
@@ -273,13 +279,13 @@ export function drawShareCard(canvas, { result = {}, name = 'Explorer' } = {}) {
   }
 
   ctx.textAlign = 'center';
-  ctx.fillStyle = '#46a302';
+  ctx.fillStyle = dark ? '#a6ef7f' : '#46a302';
   ctx.font = '700 34px Quicksand, "DejaVu Sans", sans-serif';
   ctx.fillText('No ads · No trackers · Works offline', w / 2, h - 190);
-  ctx.fillStyle = '#9a9a9a';
+  ctx.fillStyle = dark ? '#c0cbd5' : '#9a9a9a';
   ctx.font = '700 26px Quicksand, "DejaVu Sans", sans-serif';
   ctx.fillText('Developed by Ronus Eldo', w / 2, h - 130);
-  ctx.fillStyle = '#9a9a9a';
+  ctx.fillStyle = dark ? '#c0cbd5' : '#9a9a9a';
   ctx.font = '600 24px Quicksand, "DejaVu Sans", sans-serif';
   ctx.fillText('English Club Quiz · A1 · A2 · B1', w / 2, h - 86);
 }
