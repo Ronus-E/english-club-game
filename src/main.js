@@ -65,6 +65,11 @@ function boot() {
   const quiz = new Quiz({
     store,
     activities,
+    confirmQuit: (fn) => ui.confirm({
+      title: 'Leave this exam?',
+      text: 'Answers already given in this run will not be saved.',
+      yes: 'Leave exam',
+    }, fn),
     onEnd: ({ result, unlocked, review }) => {
       lastResult = result;
       ui.renderResults(result, { unlocked, review });

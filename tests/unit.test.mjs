@@ -820,7 +820,7 @@ test('lesson mode uses hearts and instant feedback while exam mode stays silent'
 
   quiz.start('A1', 321, 1);
   assert.equal(opened[1].silent, true);
-  assert.equal(opened[1].noQuit, true);
+  assert.equal(opened[1].noQuit, false);
   assert.equal(opened[1].hearts, false);
 });
 
@@ -957,18 +957,31 @@ test('the quiz is silent, locked until the end and produces a full review', () =
   const store = storeWith();
   let opened = null;
   let ended = null;
+  let quitConfirmed = false;
   const activities = {
     isOpen: true,
     open(config) { opened = config; },
     close() { this.isOpen = false; },
   };
-  const quiz = new Quiz({ store, activities, onEnd: (event) => { ended = event; } });
+  const quiz = new Quiz({
+    store,
+    activities,
+    onEnd: (event) => { ended = event; },
+    confirmQuit: (fn) => { quitConfirmed = true; fn(); },
+  });
+  quiz.onQuit = () => { quitConfirmed = 'left'; };
   quiz.start('A1', 321, 3);
   assert.equal(opened.silent, true);
-  assert.equal(opened.noQuit, true);
+  assert.equal(opened.noQuit, false);
   assert.equal(opened.finishLabel, 'See my report');
   assert.equal(quiz.stage, 3);
   assert.equal(quiz.session.stage, 3);
+  opened.onQuit();
+  assert.equal(quitConfirmed, 'left');
+  assert.equal(activities.isOpen, false);
+
+  // A fresh run still produces a full review at the end.
+  quiz.start('A1', 321, 3);
   for (const item of opened.items) {
     opened.onAnswer({ item, correct: false, response: 'wrong' });
   }

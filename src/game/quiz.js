@@ -46,10 +46,11 @@ function buildReview(session) {
 }
 
 export class Quiz {
-  constructor({ store, activities, onEnd }) {
+  constructor({ store, activities, onEnd, confirmQuit }) {
     this.store = store;
     this.activities = activities;
     this.onEnd = onEnd || (() => {});
+    this.confirmQuit = confirmQuit || null;
     this.onQuit = null;
     this.onProgress = null;
     this.onHeartsChange = null;
@@ -78,7 +79,7 @@ export class Quiz {
       skill: null,
       items,
       silent: !lesson,
-      noQuit: !lesson,
+      noQuit: false,
       hearts: lesson,
       getHearts: () => this.store.heartsState(),
       finishLabel: 'See my report',
@@ -94,7 +95,7 @@ export class Quiz {
         this.onHeartsChange?.(hearts);
         return hearts;
       } : null,
-      onQuit: () => this.abandon(),
+      onQuit: () => this.requestQuit(),
       onFinish: (summary) => this.finish(summary),
     });
   }
@@ -123,6 +124,12 @@ export class Quiz {
     this.session = null;
     this.onEnd?.({ result, unlocked, review });
     return result;
+  }
+
+  requestQuit() {
+    if (this.mode === 'lesson') { this.abandon(); return; }
+    if (this.confirmQuit) { this.confirmQuit(() => this.abandon()); return; }
+    this.abandon();
   }
 
   abandon() {
